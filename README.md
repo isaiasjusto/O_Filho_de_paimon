@@ -1,28 +1,26 @@
 # O Filho de Paimon
 
-Protótipo jogável da versão 0.1, desenvolvido em Godot 4/GDScript.
+Prólogo jogável de um RPG tático isométrico em português brasileiro, desenvolvido no Godot 4.
 
 ## Executar
 
-Abra `project.godot` no Godot 4.7 ou execute:
+No Windows, abra `Jogar no Windows.cmd`. O atalho usa o Godot instalado via WinGet ou disponível no PATH. Também é possível abrir `project.godot` no Godot 4.7 e pressionar F6 na cena principal ou F5 no projeto.
 
-```powershell
-& "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe\Godot_v4.7.2-stable_win64.exe" --path .
-```
+O jogo salva as configurações e o início do último ambiente ou batalha alcançado. **Continuar** retoma esse ponto. **Novo Jogo** começa pela introdução.
+
+**Assistir abertura** reproduz a montagem de 80 segundos. Use **Pular** ou Esc para voltar ao menu.
 
 ## Controles
 
-- Enter/Espaço: avançar menus e diálogos.
-- Clique esquerdo: selecionar unidade e ordenar ações.
-- M: modo de movimento.
-- A: modo de ataque.
-- C: ativar Convergência de Paimon.
-- D: defender.
-- Esc: voltar ao título durante o combate.
+- Menu e diálogo: setas, Enter, Espaço ou mouse.
+- Exploração: WASD, setas, analógico esquerdo ou clique. Shift ou LB para correr, E ou A do controle para interagir.
+- Combate: clique em um aliado ou use Tab. M abre movimento, A prepara o corte, D enfileira Guarda. Clique no destino e, depois, em um inimigo ao alcance. X executa a fila, Z desfaz a última ordem e F encerra o turno.
+- C enfileira Convergência quando o Filho de Paimon está disponível. Q/E giram a perspectiva e +/− ajustam o zoom no mapa.
 
 ## Estrutura
 
-- `src/main.gd`: fluxo de prólogo e batalha protótipo.
-- `src/core/game_state.gd`: estado persistente mínimo.
-- `docs/`: documentos persistentes de direção e arquitetura.
-- `tests/`: testes de inicialização.
+- `scenes/` e `src/`: cenas, transições, narrativa e exploração.
+- `src/tactical/`: planejamento, terreno, IA e apresentação do combate.
+- `assets/art/`: ilustrações e atlas originais. [Origens dos recursos](docs/art_sources.md).
+- `docs/screenshots/`: capturas do Godot em execução.
+- `tests/`: inicialização e percurso completo do prólogo.

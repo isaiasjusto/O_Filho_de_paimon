@@ -1,12 +1,8 @@
 # Funcionalidades pendentes
 
-- Animações de ataque e Convergência.
-- Sprites/artes 2D finalizadas e retratos.
-- Altura real de tiles e elevação tática.
-- Contra-ataques e ataques pelas costas.
-- Combinações e habilidades especiais.
-- IA de ataque, cobertura e chefes.
+- Ciclos desenhados de movimento, combate e transições entre poses da Convergência.
+- Oclusão por camada nos mapas ilustrados e revisão da arte dos módulos de terreno tático.
+- Combos coreografados, cobertura e variações adicionais de formação e inimigos.
 - Equipamentos, experiência e habilidades persistentes.
-- Salvamento e configurações.
-- Áudio, música e efeitos.
+- Salvamento granular durante encontros, trilha composta e dublagem.
 - Capítulo I e personagens narrativos adicionais.
