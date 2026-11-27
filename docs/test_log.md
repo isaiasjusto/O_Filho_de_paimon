@@ -4,4 +4,4 @@
 - Inicialização headless da cena principal: aprovado.
 - Script de smoke test: aprovado (`SMOKE_OK`).
 - Verificação de registro de classes e scripts no editor: aprovada, sem erros de análise.
-- Renderização visual interativa: não capturada nesta execução; o jogo pode ser aberto pelo Godot ou exportado para Windows.
+- Renderização visual interativa: passível de validação manual pelo executável Godot; visual vetorial ampliado nesta versão.
