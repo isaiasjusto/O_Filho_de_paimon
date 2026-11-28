@@ -1,5 +1,13 @@
 # O Filho de Paimon · Unreal Engine
 
+## 28/11/2026 — Unreal instalada e mapa técnico validado
+
+- **Ambiente** · Unreal Engine 5.8.4, Visual Studio Build Tools 2026, MSVC 14.52.37029, Windows SDK 10.0.26100.0 e .NET Framework SDK 4.8 instalados. Paper 2D e Python do Editor disponíveis. O instalador do MSVC sinalizou reinício pendente e a validação foi concluída sem reiniciar.
+- **Compilação** · `OFilhoDePaimonEditor`, Win64 Development, concluído com sucesso. O UnrealBuildTool avisou que a versão 14.52 do MSVC é mais nova do que sua versão preferida, 14.50. A compilação e a execução passaram com a versão instalada.
+- **Execução** · O Unreal Editor gerou o nível `/Game/Development/L_MovementCheck`. O jogo abriu o mapa padrão em DirectX 12 Shader Model 6 na RTX 5060 e instanciou `CoastCharacter` com `CoastGameMode`. O teste encerrou normalmente. Os logs locais ficam em `Saved/Logs/FinalBuild.txt` e `Saved/Logs/MovementDefaultPlay.log`.
+- **Limite da validação** · O teste confirma inicialização, carregamento, GPU e criação do personagem. A interação manual, a animação e o acabamento do Beco da Cal ainda serão validados no mapa artístico. A galeria modelada no Blender permanece como peça para integração.
+
+
 ## 28/11/2026 — Migração autorizada e arquivo do Godot
 
 - **Decisão** · A Unreal passa a ser o projeto principal. A primeira validação continua restrita ao Beco da Cal, com três casas e uma taverna. O usuário autorizou a remoção definitiva depois de confirmarmos o backup. Os arquivos da pasta Godot foram removidos. O diretório vazio permaneceu bloqueado por um processo do Windows.
