@@ -56,12 +56,14 @@ func run() -> void:
 	if arguments.has("--video"): recording = "exploration"
 	if arguments.has("--gaits"): recording = "gaits"
 	if arguments.has("--residents"): recording = "residents"
+	if arguments.has("--unity-walk"): recording = "unity_walk"
+	if arguments.has("--round-trip"): recording = "round_trip"
 	profile = root.get_node("GameState")
 	profile.reset_journey()
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await process_frame
-	game.open_stage("village")
+	if not game.village_preview: game.open_stage("village")
 	if not await stage_is("village"): quit(1); return
 	var field: Control = game.active
 	field.accepts_controls = false
@@ -70,13 +72,15 @@ func run() -> void:
 			"exploration": await demo_walk(field)
 			"gaits": await demo_gaits(field)
 			"residents": await demo_residents(field)
+			"unity_walk": await demo_unity(field)
+			"round_trip": await demo_round_trip(field)
 		game.queue_free()
 		await process_frame
 		await profile.sound.drain()
 		quit(1 if failure else 0)
 		return
 	print("REGION_RENDERER ", RenderingServer.get_current_rendering_method())
-	await shot("aldeia-rework-rua")
+	await shot("aldeia-unificada-rua")
 	for id in ["companion", "fish", "priest", "vendor", "worker", "mariner"]:
 		var actor: CharacterBody3D = field.residents[id].actor
 		check(actor.sculpted and actor.sprite.sprite_frames.get_frame_count("walk_3") == 12, "atlas direcional de " + id)
@@ -119,37 +123,88 @@ func run() -> void:
 	field.toggle_map()
 	check(is_instance_valid(field.map_panel), "mapa abre")
 	field.toggle_map()
-	for room in Route.ROOMS:
+	for room in ["smithy", "church"]:
 		use(field, room)
-		if not await stage_is(room): quit(1); return
-		field = game.active
-		field.accepts_controls = false
-		check(is_instance_valid(field.companion), "Ivo acompanha a troca de cena")
-		if room == "inn":
-			check(field.residents.host.actor.sculpted, "atlas direcional do estalajadeiro")
-			await shot("aldeia-rework-taverna")
-		if room == "smithy":
-			use(field, "tonic")
-			check(profile.regional_tonic and profile.tonic_bonus == 1, "item encontrado na forja")
-		use(field, "outside")
-		if not await stage_is("village"): quit(1); return
-		field = game.active
-		field.accepts_controls = false
-		check(field.hero.position.distance_to(field.flat(entry(field, room).point)) < 1.25, "saída devolve à porta %s. Local: %s; chegada: %s" % [room, field.hero.position, field.world.arrival])
+		check(not field.transition and field.message.text.contains("trancada"), "porta sinaliza bloqueio de " + room)
+		game.open_stage(room)
+		check(game.stage == "village" and not game.changing, "interior antigo indisponível por chamada direta")
+	use(field, "tonic")
+	check(profile.regional_tonic and profile.tonic_bonus == 1, "estojo disponível no exterior")
+	use(field, "inn")
+	if not await stage_is("inn"): quit(1); return
+	field = game.active
+	field.accepts_controls = false
+	check(field.world.diorama and field.hero.sculpted, "interior e Rávio usam o padrão HD-2D")
+	check(is_instance_valid(field.companion) and field.companion.sculpted, "Ivo acompanha no mesmo estilo")
+	check(field.residents.host.actor.sculpted, "atlas direcional do estalajadeiro")
+	await shot("aldeia-unificada-taverna")
+	use(field, "outside")
+	if not await stage_is("village"): quit(1); return
+	field = game.active
+	field.accepts_controls = false
+	check(field.world.diorama and field.hero.sculpted, "retorno ao exterior HD-2D")
+	check(field.hero.position.distance_to(field.flat(entry(field, "inn").point)) < 1.25, "saída devolve à porta da taverna")
 	use(field, "road")
-	if not await stage_is("pilgrim_road"): quit(1); return
-	field = game.active
-	use(field, "forward")
-	if not await stage_is("hanged_woods"): quit(1); return
-	field = game.active
-	use(field, "forward")
-	if not await stage_is("woods_trial"): quit(1); return
-	check(profile.known_region == 2 and profile.checkpoint == "woods_trial", "rota e encontro salvos")
+	if game.village_preview:
+		check(not field.transition and field.message.text.contains("demonstração"), "estrada bloqueada na demonstração")
+		game.open_stage("pilgrim_road")
+		check(game.stage == "village" and not game.changing, "demonstração não carrega rota antiga")
+	else:
+		if not await stage_is("pilgrim_road"): quit(1); return
+		field = game.active
+		use(field, "forward")
+		if not await stage_is("hanged_woods"): quit(1); return
+		field = game.active
+		use(field, "forward")
+		if not await stage_is("woods_trial"): quit(1); return
+		check(profile.known_region == 2 and profile.checkpoint == "woods_trial", "rota e encontro salvos")
 	if not failure: print("REGION_OK")
 	game.queue_free()
 	await process_frame
 	await profile.sound.drain()
 	quit(1 if failure else 0)
+
+func walk_to(field: Control, point: Vector2) -> void:
+	field.path = field.world.nav.path(field.ground(field.hero.position), point)
+	for i in 500:
+		if field.ground(field.hero.position).distance_to(point) < .31:
+			return
+		await physics_frame
+	check(false, "caminhada até " + str(point))
+
+func demo_unity(field: Control) -> void:
+	check(game.village_preview, "gravação com as regras de acesso da demonstração")
+	await create_timer(2.5).timeout
+	for id in ["church", "smithy"]:
+		var point: Vector2 = entry(field, id).point
+		await walk_to(field, point + Vector2(0, .74))
+		field.interact()
+		check(field.message.text.contains("trancada") and game.stage == "village", "vídeo: " + id + " fechada")
+		await create_timer(3.0).timeout
+	await walk_to(field, Vector2(-6.43, 2.02))
+	await create_timer(2.5).timeout
+	if not failure: print("REGION_UNITY_WALK_OK")
+
+func demo_round_trip(field: Control) -> void:
+	check(game.village_preview, "gravação pelo fluxo da demonstração")
+	await create_timer(1.2).timeout
+	var entrance: Vector2 = entry(field, "inn").point
+	await walk_to(field, entrance + Vector2(0, .43))
+	field.interact()
+	if not await stage_is("inn"): return
+	field = game.active
+	check(field.world.diorama and field.hero.sculpted, "vídeo: interior HD-2D")
+	await walk_to(field, Vector2(1.40, .04))
+	await create_timer(2.3).timeout
+	await shot("aldeia-unificada-taverna")
+	await walk_to(field, entry(field, "outside").point)
+	field.interact()
+	if not await stage_is("village"): return
+	field = game.active
+	check(field.world.diorama and field.hero.sculpted, "vídeo: retorno HD-2D")
+	await walk_to(field, Vector2(-5.70, 1.87))
+	await create_timer(2.3).timeout
+	if not failure: print("REGION_ROUND_TRIP_OK")
 
 func demo_walk(field: Control) -> void:
 	await create_timer(3.5).timeout

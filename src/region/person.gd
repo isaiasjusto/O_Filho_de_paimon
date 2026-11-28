@@ -2,6 +2,16 @@ extends CharacterBody3D
 
 const WALK := preload("res://assets/art/ravio_steps.png")
 const REST := preload("res://assets/art/ravio_idle.png")
+const ALDEIA_CAST := {
+	"ravio": preload("res://assets/art/aldeia_elenco_ravio.png"),
+	"ivo": preload("res://assets/art/aldeia_elenco_ivo.png"),
+	"fisher": preload("res://assets/art/aldeia_elenco_fisher.png"),
+	"prior": preload("res://assets/art/aldeia_elenco_prior.png"),
+	"vendor": preload("res://assets/art/aldeia_elenco_vendor.png"),
+	"worker": preload("res://assets/art/aldeia_elenco_worker.png"),
+	"mariner": preload("res://assets/art/aldeia_elenco_mariner.png"),
+	"host": preload("res://assets/art/aldeia_elenco_host.png"),
+}
 static var cached := {}
 var sprite := AnimatedSprite3D.new()
 var style_id := -1
@@ -33,8 +43,7 @@ func _ready() -> void:
 	body.shape = capsule
 	add_child(body)
 	body.position.y = 0.59
-	var path := "res://assets/art/aldeia_elenco_%s.png" % sprite_role
-	sculpted = diorama and ResourceLoader.exists(path)
+	sculpted = diorama
 	var key := sprite_role if sculpted else "_legacy_%d" % style_id
 	if not cached.has(key): cached[key] = make_frames()
 	sprite.sprite_frames = cached[key]
@@ -57,7 +66,7 @@ func make_frames() -> SpriteFrames:
 	var result := SpriteFrames.new()
 	result.remove_animation(&"default")
 	if sculpted:
-		var sheet: Texture2D = load("res://assets/art/aldeia_elenco_%s.png" % sprite_role)
+		var sheet: Texture2D = ALDEIA_CAST[sprite_role]
 		for clip_index in 3:
 			var clip: String = ["idle", "walk", "run"][clip_index]
 			for face_index in 8:
@@ -180,14 +189,14 @@ func drive(desired: Vector3, camera_right: Vector3, camera_up: Vector3, delta: f
 	if moving:
 		var bearing := Vector2(displacement.dot(camera_right), -displacement.dot(camera_up))
 		var heading := atan2(bearing.x, -bearing.y)
-		if not diorama or absf(angle_difference(heading, face * PI / 4.0)) > 0.48:
+		if not diorama or absf(angle_difference(heading, face * PI / 4.0)) > (0.45 if style_id < 0 else 0.48):
 			face = posmod(roundi(heading / (PI / 4.0)), 8)
-		stride_blend = move_toward(stride_blend, smoothstep(2.8, 3.70, velocity.length()) if sprint else 0.0, delta * 8.0)
+		stride_blend = move_toward(stride_blend, smoothstep(2.8, 3.70, velocity.length()), delta * 8.0)
 		var cycle := lerpf(1.20, 1.69, stride_blend) if diorama else (1.66 if sprint else 1.21)
 		var previous_step := floori(phase * 2.0)
 		phase += distance / cycle
 		if floori(phase * 2.0) != previous_step: footfall()
-	gait = "run" if moving and sprint and (stride_blend > 0.48 if diorama else velocity.length() > 3.1) else "walk" if moving else "idle"
+	gait = "run" if moving and (stride_blend > 0.48 if diorama else sprint and velocity.length() > 3.1) else "walk" if moving else "idle"
 	draw_pose()
 
 func draw_pose() -> void:

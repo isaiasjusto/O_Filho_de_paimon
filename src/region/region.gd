@@ -27,12 +27,14 @@ var now := 0.0
 var transition := false
 var accepts_controls := true
 var social_cooldown := 2.0
+var village_preview := false
 
 func _ready() -> void:
 	super()
 	world = Layout.new()
 	add_child(world)
-	world.build_stage(stage, previous_stage)
+	village_preview = get_parent().village_preview
+	world.build_stage(stage, previous_stage, village_preview)
 	var index := Route.map_index(stage)
 	if stage in Route.IDS: GameState.known_region = maxi(GameState.known_region, index)
 	hero = spawn(world.arrival)
@@ -105,11 +107,17 @@ func ambience() -> void:
 	sound.play()
 
 func build_hud() -> void:
-	panel(Rect2(28, 24, 390, 70))
-	label("PRÓLOGO   /   A TORRE ESQUECIDA", Rect2(46, 32, 357, 20), 14, GOLD)
 	var index := Route.ROOMS.find(stage)
-	label(Route.ROOM_NAMES[index] if index >= 0 else Route.NAMES[Route.map_index(stage)], Rect2(46, 50, 357, 35), 25)
-	button("Mapa regional  [M]", Rect2(1052, 31, 192, 42), toggle_map)
+	var place: String = Route.ROOM_NAMES[index] if index >= 0 else Route.NAMES[Route.map_index(stage)]
+	if world.diorama:
+		panel(Rect2(24, 21, 236, 43))
+		label(place, Rect2(39, 24, 209, 36), 23)
+		button("Mapa  [M]", Rect2(1125, 23, 130, 39), toggle_map)
+	else:
+		panel(Rect2(28, 24, 390, 70))
+		label("PRÓLOGO   /   A TORRE ESQUECIDA", Rect2(46, 32, 357, 20), 14, GOLD)
+		label(place, Rect2(46, 50, 357, 35), 25)
+		button("Mapa regional  [M]", Rect2(1052, 31, 192, 42), toggle_map)
 	hint = label("", Rect2(52, 656, 1176, 43), 20, IVORY, true)
 	message_panel = panel(Rect2(220, 535, 840, 107))
 	message = label("", Rect2(244, 549, 792, 78), 22, IVORY)
@@ -297,7 +305,7 @@ func activate(entry: Dictionary) -> void:
 			say(entry.text, "companion")
 			return
 		"road":
-			if not GameState.companion_joined:
+			if not entry.stage.is_empty() and not GameState.companion_joined:
 				say("Antes da estrada, encontre Ivo junto ao poço da praça.")
 				return
 		"tonic":
@@ -359,6 +367,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_map()
 	elif event.is_action_pressed("ui_cancel"):
 		if is_instance_valid(map_panel): toggle_map()
+		elif village_preview and not transition: get_tree().quit()
 		elif not transition: requested.emit("title")
 	elif event.is_action_pressed("interact") and not event.is_echo():
 		interact()

@@ -11,8 +11,6 @@ const SCENES := {
 	"gorge": preload("res://scenes/region.tscn"),
 	"tower_gate": preload("res://scenes/region.tscn"),
 	"inn": preload("res://scenes/region.tscn"),
-	"smithy": preload("res://scenes/region.tscn"),
-	"church": preload("res://scenes/region.tscn"),
 	"woods_trial": preload("res://scenes/combat.tscn"),
 	"lighthouse": preload("res://scenes/exploration.tscn"),
 	"corridors": preload("res://scenes/exploration.tscn"),
@@ -32,6 +30,7 @@ var stage := ""
 var active: Control
 var curtain: ColorRect
 var changing := false
+var village_preview := false
 
 func _ready() -> void:
 	curtain = ColorRect.new()
@@ -39,11 +38,13 @@ func _ready() -> void:
 	curtain.z_index = 50
 	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(curtain)
-	var demo := OS.get_cmdline_user_args().has("--aldeia-demo")
-	open_stage("village" if demo else "title", true)
+	village_preview = OS.get_cmdline_user_args().has("--aldeia-demo")
+	open_stage("village" if village_preview else "title", true)
 
 func open_stage(next: String, instant := false) -> void:
 	if changing or not SCENES.has(next):
+		return
+	if village_preview and next not in ["village", "inn"]:
 		return
 	changing = true
 	curtain.mouse_filter = Control.MOUSE_FILTER_STOP

@@ -1,5 +1,11 @@
 # Registro de alterações
 
+## 27/11/2026 — Unificação visual da aldeia
+
+- Removidas as rotas para os interiores antigos da forja e da igreja. O estojo do ferreiro fica disponível no exterior. A demonstração percorre apenas espaços HD-2D e termina na estrada fechada.
+- Novos volumes para a janela saliente da taverna, o telhado transversal da forja e o pórtico da igreja. Lajotas modeladas e vegetação baixa reformam o contorno da praça.
+- A taverna reaproveita a cantaria da rua na soleira e as cores de luz e caixilhos da fachada. Janelas iluminam o piso e a parede lateral cria profundidade.
+
 ## 27/11/2026 — Reconstrução artística da primeira rua
 
 - Campanário da capela, varanda comercial e placa da taverna importados como GLB. Telhas curvas, cantaria em fiadas e vasos foram modelados para empregar os novos materiais.

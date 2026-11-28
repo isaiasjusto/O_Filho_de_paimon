@@ -6,13 +6,13 @@ Prólogo jogável de um RPG tático isométrico em português brasileiro, desenv
 
 No Windows, abra `Jogar no Windows.cmd`. O atalho usa o Godot instalado via WinGet ou disponível no PATH. Também é possível abrir `project.godot` no Godot 4.7 e pressionar F6 na cena principal ou F5 no projeto.
 
-Para avaliar a rua, o cais e a Taverna da Maré, abra **Aldeia HD-2D.cmd**. O atalho começa na praça com Forward+ e mantém o progresso da demonstração apenas durante a sessão. Em hardware sem Vulkan, execute `godot --path . --rendering-method gl_compatibility -- --aldeia-demo` na pasta do projeto com o Godot disponível no PATH.
+Para avaliar a rua, o cais e a Taverna da Maré, abra **Aldeia HD-2D.cmd**. A demonstração começa na praça com Forward+, mantém o progresso apenas durante a sessão e termina nos limites da aldeia. A taverna é o interior disponível. A forja, a igreja e a estrada estão fechadas nesse modo. Em hardware sem Vulkan, execute `godot --path . --rendering-method gl_compatibility -- --aldeia-demo` na pasta do projeto com o Godot disponível no PATH.
 
 O jogo salva as configurações e o início do último ambiente ou batalha alcançado. **Continuar** retoma esse ponto. **Novo Jogo** começa pela introdução.
 
 **Assistir abertura** reproduz a montagem de 80 segundos. Use **Pular** ou Esc para voltar ao menu.
 
-O prólogo começa na aldeia costeira. Procure Ivo junto ao poço e explore a taverna, a forja ou a igreja antes de seguir à Estrada dos Peregrinos. Use **E** no teclado ou **A** no controle para falar, examinar objetos e atravessar portas. **M** ou **Back** abre o mapa regional. O mapa marca os lugares descobertos conforme você chega a eles.
+O prólogo começa na aldeia costeira. Procure Ivo junto ao poço, visite a taverna e encontre o estojo do ferreiro no exterior da forja antes de seguir à Estrada dos Peregrinos. As portas da forja e da igreja ficarão fechadas até a revisão de seus interiores. Use **E** no teclado ou **A** no controle para falar, examinar objetos e atravessar portas. **M** ou **Back** abre o mapa regional. O mapa marca os lugares descobertos conforme você chega a eles.
 
 ## Controles
 

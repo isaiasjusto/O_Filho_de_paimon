@@ -3,6 +3,7 @@ extends RefCounted
 const Library := preload("res://src/region/diorama/mesh_batch.gd")
 const CLOTH := preload("res://assets/aldeia_cloth.gdshader")
 const PLASTER := preload("res://assets/aldeia_plaster.gdshader")
+const INN_GLASS := Color("e1bb83")
 var host: Node3D
 var b
 var m := {}
@@ -20,8 +21,10 @@ func _init(world: Node3D) -> void:
 	m.plank = surface("d2ac87", "oak", 0.94, 0.77)
 	m.floorboard = surface("a59b88", "oak", .97, .82)
 	m.shutter = surface("506253", "wood", 0.88, 0.79)
-	m.plaster = [plaster("bb9a73"), plaster("ae8c6c"), plaster("a2a39c")]
-	m.roof = [surface("e5b998", "terracotta", 0.90, 0.82), surface("597883", "limestone", 0.80, 0.71), surface("5b687b", "limestone", 0.76, 0.73)]
+	m.plaster = [plaster("c09e7b"), plaster("c0ae91"), plaster("9ca59e")]
+	m.roof = [surface("d5b297", "terracotta", 0.90, 0.82), surface("517b78", "limestone", 0.80, 0.73), surface("566676", "limestone", 0.76, 0.75)]
+	m.paving = [surface("938a80", "limestone", .86), surface("7e8683", "limestone", .87), surface("877c6a", "limestone", .91)]
+	m.clasp = surface("6e725f", "", 1.0, .64)
 	m.iron = surface("415157", "", 1.0, 0.50)
 	m.brass = surface("a86e3a", "", 1.0, 0.43)
 	m.cloth = surface("783c47", "rug", 1.1)
@@ -29,6 +32,10 @@ func _init(world: Node3D) -> void:
 	m.fire.emission_enabled = true
 	m.fire.emission = Color("ffa955")
 	m.fire.emission_energy_multiplier = 2.2
+	m.lantern = surface("d8aa6d", "", 1.0, .46)
+	m.lantern.emission_enabled = true
+	m.lantern.emission = Color("f1bd77")
+	m.lantern.emission_energy_multiplier = .79
 	m.greens = [surface("637642"), surface("546b3c"), surface("859457"), surface("3d5b42")]
 	for leaf in m.greens: leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.blossoms = [surface("bc736c"), surface("d6b481"), surface("a4829e")]
@@ -93,13 +100,48 @@ func jardiniere(at: Vector3, scale := 1.0, seed := 0) -> void:
 		b.add("cylinder", at + Vector3.UP * (.055 + tier * .105) * scale, Vector3(profile[tier], .111, profile[tier]) * scale, m.sill if tier % 3 == 0 else m.roof[0])
 	foliage(at + Vector3.UP * (.39 * scale), scale * .74, seed)
 
+func square_paving() -> void:
+	for row in 19:
+		var z := -0.91 + row * .405
+		for col in 40:
+			var x := -9.92 + col * .48 + (row % 2) * .24
+			var limit := 6.05 - .14 * absf(x - .50)
+			if z > limit + sin(x*.66)*.61: continue
+			var weather := sin(col*2.51 + row*1.42)
+			b.block(Vector3(x + weather*.014, -.021 + weather*.006, z), Vector3(.461,.091,.381), m.paving[posmod(col * 17 + row * 29,3)], Vector3(0,weather*.045,weather*.025), .18)
+	for row in 6:
+		for col in 16:
+			var x := -4.12 + col * .56
+			var z := 6.73 + row * .39 + sin(x * .67) * .65
+			if (row + col * 3) % 11 < row: continue
+			b.block(Vector3(x,.009,z), Vector3(.49,.064,.34), m.paving[(row+col)%3], Vector3(0,.074*cos(float(col)),0), .24)
+
+func verge(at: Vector3, length: float) -> void:
+	for i in roundi(length / .29):
+		var x := -length*.5 + i*.29
+		var z := sin(i*2.615)*.51 + sin(i*.61)*.31
+		var pos := at + Vector3(x,.015,z)
+		for blade in 12:
+			var angle := blade * 2.4 + i
+			var spread := Vector3(cos(angle) * .14, 0, sin(angle) * .14)
+			var size := .09 + (.065 * sin(blade * 7.24 + i))
+			b.add("leaf", pos + spread + Vector3.UP*.108, Vector3(.048,.18,.31+size), m.greens[(i+blade)%4], Vector3(1.13, angle, .52))
+		if i % 8 == 0:
+			b.add("seed", pos + Vector3(.10,.050,.14), Vector3(.28,.16,.19), m.sill, Vector3(0,i*.74,0))
+
 func frontage(origin: Vector3, width: float, depth: float, height: float, kind: int) -> void:
 	var front := origin + Vector3(0, 0, depth * .5)
 	match kind:
 		0:
 			module("tavern_sign", front + Vector3(-width * .39, 2.05, .15))
-			var gable := front + Vector3(.47, height + .49, .10)
-			pane(gable, .54, .55, .069, Color("dca662"))
+			var oriel := front + Vector3(.82, height - .42, .33)
+			b.block(oriel + Vector3(-.51,0,-.11), Vector3(.13, .98, .55), m.plaster[0])
+			b.block(oriel + Vector3(.51,0,-.11), Vector3(.13, .98, .55), m.plaster[0])
+			pane(oriel + Vector3(0, .08, .26), .94, .66, .095, INN_GLASS)
+			for x in [-.49,.49]:
+				trim(oriel + Vector3(x, -.76, -.31), oriel + Vector3(x, -.51, .24), .13, .13)
+			b.block(oriel+Vector3(0,-.44,.04), Vector3(1.17,.13,.80), m.edge)
+			roof(oriel + Vector3(0,.48,.01), 1.35, .95, .48, 0)
 			for x in [-1.68, 1.63]:
 				jardiniere(front + Vector3(x, .025, .50), .92, roundi(x) + 4)
 		1:
@@ -108,8 +150,11 @@ func frontage(origin: Vector3, width: float, depth: float, height: float, kind: 
 				pane(front + Vector3(x, 2.68, .065), .60, .64, .075, Color("bba989"))
 				jardiniere(front + Vector3(x * 1.24, 2.31, .47), .65, roundi(x) + 2)
 			awning(front + Vector3(.32, 1.77, .64), 2.7, 1.08, Color("63766c"), 6)
-			for x in [-1.9, 1.86]:
-				trim(front + Vector3(x, .05, .89), front + Vector3(x, 1.87, .89), .11, .11)
+			for x in [-1.90, 1.86]:
+				var post := front + Vector3(x,0,.89)
+				b.block(post + Vector3.UP*.14, Vector3(.26,.28,.27), m.stone)
+				trim(post + Vector3.UP*.24, post + Vector3.UP*1.87, .15, .16)
+				trim(post + Vector3.UP*1.57, post + Vector3(-signf(x)*.37,1.87,0), .12, .13)
 			b.block(front + Vector3(-width*.40, 1.48, .38), Vector3(.35,.34,.078), m.iron)
 			b.add("cylinder", front + Vector3(-width*.40, 1.49, .43), Vector3(.18,.045,.18), m.brass, Vector3(PI*.5,0,0))
 		2:
@@ -124,6 +169,9 @@ func frontage(origin: Vector3, width: float, depth: float, height: float, kind: 
 				b.add("seed", front + Vector3(x,2.71,.18), Vector3(.32,.29,.30), m.sill)
 			b.block(front + Vector3(0,.11,.51), Vector3(2.11,.20,.39), m.sill)
 			b.block(front + Vector3(0,.045,.83), Vector3(2.28,.085,.33), m.stone)
+			for x in [-.94,.94]:
+				b.add("cylinder", front + Vector3(x,.68,.44), Vector3(.16,.86,.16), m.sill)
+				b.add("cylinder", front + Vector3(x,1.13,.44), Vector3(.27,.14,.28), m.stone)
 
 func pane(center: Vector3, width: float, height: float, depth := 0.070, hue := Color("fbc98d")) -> void:
 	var material := surface(hue.to_html(false), "", 1.0, 0.35)
@@ -139,6 +187,16 @@ func pane(center: Vector3, width: float, height: float, depth := 0.070, hue := C
 	b.block(center + Vector3(0, 0, 0.081), Vector3(0.055, height, 0.09), m.edge)
 	b.block(center + Vector3(0, height * 0.03, 0.081), Vector3(width, 0.054, 0.09), m.edge)
 	b.block(center + Vector3(0, -height * 0.5 - 0.10, 0.12), Vector3(width + 0.24, 0.15, 0.33), m.sill)
+
+func lantern_case(at: Vector3) -> void:
+	b.add("cylinder", at, Vector3(.153,.224,.153), m.lantern)
+	for i in 6:
+		var angle := TAU * i / 6.0
+		b.block(at + Vector3(sin(angle)*.076,0,cos(angle)*.076), Vector3(.026,.232,.025), m.iron)
+	for y in [-.125,.122]:
+		b.add("cylinder", at + Vector3.UP*y, Vector3(.207,.051,.207), m.iron)
+	b.add("seed", at + Vector3.UP*.153, Vector3(.14,.095,.14), m.iron)
+	b.add("seed", at + Vector3.UP*.207, Vector3(.045,.078,.045), m.brass)
 
 func arched(origin: Vector3, radius: float, spring: float, thickness: float, stained: bool) -> void:
 	var stone: Material = m.sill
@@ -222,7 +280,20 @@ func shell(point: Vector2, width: float, depth: float, height: float, kind: int,
 		b.add("seed", rose + Vector3(0, 0, 0.094), Vector3(0.14, 0.14, 0.056), m.brass)
 	arched(front + Vector3(0, 0.07, 0.18), entry_width * 0.50, entrance - entry_width * 0.53, 0.19, false)
 	door(door_id, front + Vector3(0, 0, 0.15), entry_width * 0.93, entrance * 0.94)
-	roof(origin + Vector3.UP * height, width + 0.51, depth + 0.66, width * (0.38 if kind == 0 else 0.30), kind)
+	if door_id == "smithy":
+		var frame := Node3D.new()
+		host.add_child(frame)
+		frame.position = origin + Vector3.UP * height
+		frame.rotation.y = PI * .5
+		var frame_meshes := Library.new(frame)
+		roof(Vector3.ZERO, depth + .65, width + .55, 1.31, kind, frame_meshes)
+		frame_meshes.flush()
+		var dormer := front + Vector3(-.58, height+.42, -.31)
+		b.block(dormer, Vector3(1.04,.76,.50), m.plaster[1])
+		pane(dormer + Vector3(0, .04, .24), .49, .47, .07, Color("aeb5a1"))
+		roof(dormer+Vector3(0,.38,.01), 1.21,.69,.37,kind)
+	else:
+		roof(origin + Vector3.UP * height, width + .51, depth + .66, width * (0.38 if kind == 0 else .30), kind)
 	for n in 7:
 		var soot := origin + Vector3(width * 0.22, height + 0.91 + n * 0.151, -depth * 0.12)
 		masonry(soot, 0.55, 1, 0.135, 0.62)
@@ -230,8 +301,12 @@ func shell(point: Vector2, width: float, depth: float, height: float, kind: int,
 	if kind != 2: host.smoke(origin + Vector3(width * 0.22, height + 2.14, -depth * 0.12))
 	host.lantern(front + Vector3(width * 0.31, 1.44, 0.40), 0.69)
 	if not door_id.is_empty(): frontage(origin, width, depth, height, kind)
+	if door_id in ["smithy", "church"]:
+		b.block(front + Vector3(0, .91, .25), Vector3(entry_width * .82, .11, .085), m.edge, Vector3(0,0,.07))
+		b.block(front + Vector3(.18, .85, .31), Vector3(.115, .17, .06), m.clasp)
 
-func roof(base: Vector3, width: float, depth: float, rise: float, kind: int) -> void:
+func roof(base: Vector3, width: float, depth: float, rise: float, kind: int, custom_batch = null) -> void:
+	var batch = custom_batch if custom_batch else b
 	var half := width * 0.5
 	var slope := atan2(rise, half)
 	var cols := maxi(6, roundi(depth / 0.30))
@@ -239,7 +314,7 @@ func roof(base: Vector3, width: float, depth: float, rise: float, kind: int) -> 
 	var row := depth / cols
 	var pitch := half / layers
 	for sign_x in [-1.0, 1.0]:
-		b.block(base + Vector3(sign_x * half * 0.50, rise * 0.50, 0), Vector3(sqrt(half * half + rise * rise), 0.12, depth), m.edge, Vector3(0, 0, -sign_x * slope))
+		batch.block(base + Vector3(sign_x * half * 0.50, rise * 0.50, 0), Vector3(sqrt(half * half + rise * rise), 0.12, depth), m.edge, Vector3(0, 0, -sign_x * slope))
 		for i in layers:
 			var x := (i + 0.50) * pitch
 			for j in cols:
@@ -248,26 +323,22 @@ func roof(base: Vector3, width: float, depth: float, rise: float, kind: int) -> 
 				var length := pitch / cos(slope) * (1.18 + sin(i * 3.71 + j * 2.21) * 0.065)
 				var rot := Vector3(0.0, 0.0, -sign_x * (slope - 0.09))
 				if kind == 0:
-					b.add("tile", tile, Vector3(length, 0.097, row * 0.99), m.roof[kind], rot, Color(1,1,1).darkened(b.random.randf_range(0, 0.20)))
+					batch.add("tile", tile, Vector3(length, 0.097, row * 0.99), m.roof[kind], rot, Color(1,1,1).darkened(batch.random.randf_range(0, 0.20)))
 				else:
-					b.block(tile, Vector3(length, 0.073, row * 0.96), m.roof[kind], rot, 0.24)
+					batch.block(tile, Vector3(length, 0.073, row * 0.96), m.roof[kind], rot, 0.24)
 		for sign_z in [-1.0, 1.0]:
 			var z: float = sign_z * depth * 0.5
-			trim(base + Vector3(0, rise + 0.02, z), base + Vector3(half * sign_x, -0.04, z), 0.18, 0.20)
+			batch.beam(base + Vector3(0, rise + 0.02, z), base + Vector3(half * sign_x, -0.04, z), Vector2(.18,.20), m.edge)
 	for j in cols:
-		b.block(base + Vector3(0, rise + 0.125, (j + 0.5) * row - depth * 0.5), Vector3(0.24, 0.13, row * 1.035), m.roof[kind])
-	# Closed triangular gables, made from ascending timber and plaster courses.
-	for i in 7:
-		var y := (i + 0.5) * rise / 7.0
-		var span := maxf(0.1, width * (1.0 - y / rise) - 0.13)
-		for z in [-1.0, 1.0]:
-			b.block(base + Vector3(0, y, z * (depth * 0.5 - 0.28)), Vector3(span, rise / 7.0 + 0.028, 0.17), m.plaster[kind], Vector3.ZERO, 0.034)
+		batch.block(base + Vector3(0, rise + 0.125, (j + 0.5) * row - depth * 0.5), Vector3(0.24, 0.13, row * 1.035), m.roof[kind])
+	for z in [-1.0, 1.0]:
+		batch.add("gable", base + Vector3(0,rise*.48,z*(depth*.5-.25)), Vector3(width*.94,rise*.97,.19), m.plaster[kind])
 	for sign_z in [-1.0, 1.0]:
 		var gable := base + Vector3(0, 0, sign_z * (depth * 0.5 - 0.17))
-		trim(gable - Vector3(half * 0.84, 0, 0), gable + Vector3(half * 0.84, 0, 0), 0.19)
-		trim(gable, gable + Vector3.UP * (rise - 0.16), 0.16)
-		trim(gable - Vector3(half * 0.55, 0, 0), gable + Vector3.UP * (rise * 0.50), 0.14)
-		trim(gable + Vector3(half * 0.55, 0, 0), gable + Vector3.UP * (rise * 0.50), 0.14)
+		batch.beam(gable - Vector3(half * 0.84, 0, 0), gable + Vector3(half * 0.84, 0, 0), Vector2(.19,.18), m.edge)
+		batch.beam(gable, gable + Vector3.UP * (rise - .16), Vector2(.16,.18), m.edge)
+		for x in [-1.0,1.0]:
+			batch.beam(gable + Vector3(x*half*.55,0,0), gable + Vector3.UP*(rise*.50), Vector2(.14,.18), m.edge)
 
 func door(id: String, point: Vector3, width: float, height: float) -> void:
 	var pivot := Node3D.new()
@@ -436,7 +507,7 @@ func table(at: Vector3) -> void:
 	b.add("cylinder", at + Vector3(-0.23, 0.967, -0.15), Vector3(0.11, 0.14, 0.11), m.brass)
 	b.add("cylinder", at + Vector3(0.15, 0.948, -0.15), Vector3(0.07, 0.10, 0.07), m.sill)
 	b.add("seed", at + Vector3(0.15, 1.03, -0.15), Vector3(0.047, 0.089, 0.047), m.fire)
-	host.lantern(at + Vector3(0.15, 1.03, -0.15), 0.33)
+	host.lantern(at + Vector3(0.15, 1.03, -0.15), 0.33, false)
 	host.block(at + Vector3.UP * 0.40, Vector3(1.05, 0.80, 1.03))
 	chair(at + Vector3(0.84, 0, -0.18), 1.0)
 	chair(at + Vector3(-0.78, 0, 0.24), -1.0)
@@ -453,6 +524,7 @@ func chair(at: Vector3, side: float) -> void:
 func tavern() -> void:
 	var extent: Rect2 = host.nav.bounds
 	host.floor_area(extent, "wood")
+	# Street limestone continues under the door into the timber-floored room.
 	for j in 24:
 		for i in 5:
 			var width: float = 2.27 if i > 0 and i < 4 else 2.07
@@ -467,8 +539,15 @@ func tavern() -> void:
 	for x in [-4.34, 1.44, 4.19]:
 		var z := -4.13
 		wall_section(Vector3(x, 1.49, z), Vector3(2.47, 2.63, 0.20), 0)
-		pane(Vector3(x, 1.98, z + 0.144), 0.91, 1.05)
-		host.lantern(Vector3(x - 0.48, 1.53, z + 0.47), 1.08)
+		pane(Vector3(x, 1.98, z + 0.144), 0.91, 1.05, .070, INN_GLASS)
+		host.lantern(Vector3(x - 0.48, 1.53, z + 0.47), .67)
+		var light := SpotLight3D.new()
+		light.light_color = Color("ffe7c5")
+		light.light_energy = 1.75
+		light.spot_range = 7.0
+		light.spot_angle = 28.0
+		host.add_child(light)
+		light.look_at_from_position(Vector3(x,1.99,z+.27), Vector3(x+.80,.38,z+3.25))
 	wall_section(Vector3(-1.44, 1.48, -4.19), Vector3(3.10, 2.67, 0.22), 1)
 	for i in 4:
 		b.block(Vector3(-3.26 + i * 0.23, 1.94, -3.93), Vector3(0.087, 0.93, 0.13), m.wood)
@@ -477,7 +556,18 @@ func tavern() -> void:
 		for i in 14:
 			b.block(Vector3(side * 5.64, 0.47, -3.90 + i * 0.55), Vector3(0.22, 0.93 if side < 0 else 0.70, 0.54), m.plaster[0])
 		b.block(Vector3(side * 5.65, 0.95 if side < 0 else 0.73, -0.45), Vector3(0.33, 0.17, 7.62), m.wood)
-	b.block(Vector3(0, 0.030, 2.05), Vector3(1.72, 0.022, 3.55), m.cloth)
+	for z in [-3.72,-2.97,-2.10]:
+		trim(Vector3(-5.66,2.66,z), Vector3(-4.77,2.66,z), .19,.18)
+		trim(Vector3(-5.62,.38,z), Vector3(-5.62,2.64,z), .18,.20)
+		wall_section(Vector3(-5.65,1.68,z), Vector3(.22,1.41,.71), 0)
+	for side in [-1.0,1.0]:
+		b.block(Vector3(side*1.64,.21,4.07), Vector3(2.02,.40,.22), m.stone)
+		trim(Vector3(side*.72,.20,4.01), Vector3(side*.72,1.34,4.01), .18,.20)
+	for i in 5:
+		b.block(Vector3((i-2)*.27,.042,3.93), Vector3(.26,.072,.67), m.paving[i%3])
+	b.block(Vector3(0, 0.037, 1.94), Vector3(1.56, 0.017, 3.43), m.cloth)
+	for x in [-.78,.78]:
+		b.block(Vector3(x,.045,1.94), Vector3(.026,.013,3.43), m.brass)
 	for pos in [Vector3(-2.98, 0, -0.75), Vector3(-3.43, 0, 1.59), Vector3(3.62, 0, 2.00)]:
 		table(pos)
 	# Paneled bar with base rails, shelf contents and projecting counter cornice.
@@ -527,7 +617,7 @@ func tavern() -> void:
 		var flame: MeshInstance3D = host.mesh_at(tongue, fireplace + Vector3((i - 1.5)*.12, .50, .25 + i % 2 * .06), embers)
 		flame.rotation.y = (i - 1.5) * .43
 		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	host.lantern(fireplace + Vector3(0, 0.49, 0.39), 2.1)
+	host.lantern(fireplace + Vector3(0, 0.49, 0.55), 1.64, false)
 
 func finish() -> void:
 	b.flush()

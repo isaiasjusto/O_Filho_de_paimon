@@ -11,7 +11,7 @@ Antes de avançar para o Capítulo I, a próxima revisão do prólogo prioriza a
 
 ## Evolução da jogabilidade
 
-A revisão artística da branch `art-rework-hd2d` fica restrita à rua, ao trecho do cais e à Taverna da Maré até aprovação explícita. Os interiores existentes da forja e da igreja continuam acessíveis. A avaliação usa capturas da rua e do interior e gravações de exploração, caminhada e corrida e rotinas dos moradores.
+A revisão artística da branch `art-rework-hd2d` fica restrita à rua, ao trecho do cais e à Taverna da Maré até aprovação explícita. A forja e a igreja permanecem trancadas. O atalho da demonstração também fecha a estrada. A avaliação usa capturas da rua e da taverna e gravações da exploração e da transição nos dois sentidos.
 
 1. Movimentação de Rávio na exploração. Os ciclos de repouso, caminhada, corrida e interação já estão integrados.
 2. Região demonstrativa da aldeia com três interiores, rotinas de NPCs, companheiro e mapa regional. A rota inicial já liga a aldeia à torre por quatro trechos intermediários. A expansão de residências e rotinas em escala de cidade fica para depois da avaliação visual da demonstração.

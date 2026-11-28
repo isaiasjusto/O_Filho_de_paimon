@@ -44,8 +44,8 @@ func prepare(area: Rect2, visual := "") -> void:
 		var exterior := visual == "village"
 		var advanced := RenderingServer.get_current_rendering_method() == "forward_plus"
 		env.environment.background_color = Color("a0b9bb") if exterior else Color("201b20")
-		env.environment.ambient_light_color = Color("c3d6dc") if exterior else Color("e0cdbe")
-		env.environment.ambient_light_energy = 0.76 if exterior else 0.57
+		env.environment.ambient_light_color = Color("cadbcf")
+		env.environment.ambient_light_energy = 0.69 if exterior else 0.49
 		if exterior:
 			var sky := Sky.new()
 			var air := ProceduralSkyMaterial.new()
@@ -80,7 +80,7 @@ func prepare(area: Rect2, visual := "") -> void:
 	moon.directional_shadow_max_distance = 32
 	if diorama:
 		moon.rotation_degrees = Vector3(-44, -35, 0)
-		moon.light_color = Color("ffedce") if visual == "village" else Color("f8d0a3")
+		moon.light_color = Color("ffedce")
 		moon.light_energy = 1.28 if visual == "village" else 0.56
 		moon.directional_shadow_max_distance = 44
 		moon.shadow_blur = 2.0
@@ -202,9 +202,13 @@ func tower(point: Vector2) -> void:
 		box(at, Vector3(0.45, 0.46, 0.41), mats.rock).rotation.z = angle
 	doorway("forward", point + Vector2(0, 3.63), 2.25, 2.96)
 
-func lantern(at: Vector3, energy := 1.25) -> void:
-	box(at, Vector3(0.12, 0.23, 0.12), mats.flame)
-	box(at + Vector3.UP * 0.15, Vector3(0.23, 0.08, 0.23), mats.iron)
+func lantern(at: Vector3, energy := 1.25, fixture := true) -> void:
+	if fixture:
+		if workshop:
+			workshop.lantern_case(at)
+		else:
+			box(at, Vector3(0.12, 0.23, 0.12), mats.flame)
+			box(at + Vector3.UP * 0.15, Vector3(0.23, 0.08, 0.23), mats.iron)
 	var light := OmniLight3D.new()
 	light.light_color = Color("ffc48c")
 	light.light_energy = energy
