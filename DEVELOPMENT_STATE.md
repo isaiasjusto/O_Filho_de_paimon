@@ -1,5 +1,15 @@
 # O Filho de Paimon · Unreal Engine
 
+## 28/11/2026 — Migração autorizada e arquivo do Godot
+
+- **Decisão** · A Unreal passa a ser o projeto principal. A primeira validação continua restrita ao Beco da Cal, com três casas e uma taverna. O projeto Godot continua no disco até autorização específica para remoção.
+- **Arquivo GitHub** · As duas branches foram verificadas com `git ls-remote`. A [revisão artística final](https://github.com/isaiasjusto/O_Filho_de_paimon/commit/c5b3723a0f6e0e523c306490455f5e56148e0ba8) inclui a última cena jogável, sprites, conceitos, materiais, editáveis Blender, licenças e fontes. Foram publicadas cinco gravações MP4 com a mesma contagem de quadros e os mesmos canais de áudio dos AVIs. A [master](https://github.com/isaiasjusto/O_Filho_de_paimon/tree/master) permanece no commit `5c05179`. Os testes do Godot retornaram `SMOKE_OK` e `PROLOGUE_OK`.
+- **Armazenamento** · C: tinha 56,16 GiB livres após o arquivamento. A pasta Godot ocupava 2,48 GiB em tamanho lógico. Cerca de 1,0 GiB são candidatos a limpeza pontual, incluindo 171 MiB de cache, 420 MiB de AVIs com cópias no GitHub, 381 MiB do ZIP duplicado do Blender e cerca de 70 MiB de exportações duplicadas, cópias de desenvolvimento e backups automáticos. Os arquivos de salvamento permaneceram privados. O salvamento de campanha foi copiado com checksum para `../O_Filho_de_Paimon_Arquivo_Godot`.
+- **Ferramentas preservadas** · Blender portátil 4.5 executado no destino `../Ferramentas_Paimon/blender-4.5.0-windows-x64`. Os instaladores assinados foram movidos para `../Ferramentas_Paimon/Instaladores`, fora do Godot.
+- **Instalação** · Epic Games Launcher instalado e aberto. O usuário confirmou que entrou na conta. O controle da interface do Launcher ainda falha por indisponibilidade do canal nativo do computador. O volume exigido em Opções do UE 5.8 ainda não foi informado. O Windows retornou cancelamento em duas tentativas de elevação do Visual Studio Build Tools. O atalho `Instalar MSVC e SDK.cmd` inicia apenas Build Tools C++, MSVC x64 e Windows SDK 26100, sem reiniciar automaticamente.
+- **Retomada** · Confirmar a estimativa do Launcher com a configuração Windows mínima e concluir a instalação autorizada. Após a elevação do MSVC, verificar com `Tools/Unreal.ps1 -Action Doctor`, compilar o alvo Editor e executar o mapa técnico. O Editor, o MSVC, o SDK e o Paper 2D ainda constam ausentes no último diagnóstico. Ainda não há execução nem capturas da Unreal.
+
+
 ## 28/11/2026
 
 - **Etapa** · Preparação do ambiente e primeira direção visual de uma demonstração independente. O Godot permanece na pasta irmã.
@@ -12,6 +22,6 @@
 
 ### Evidências de preparação
 
-- O instalador do Epic Games Launcher foi baixado e sua assinatura Authenticode é válida, emitida à Epic Games Inc. A execução aguarda autorização do usuário e o acesso à Epic pode requerer login e aceitação dos termos.
+- O instalador do Epic Games Launcher foi baixado e sua assinatura Authenticode é válida, emitida à Epic Games Inc. O instalador oficial foi executado após autorização posterior.
 - O Blender 4.5 renderizou a galeria curva e conseguiu reimportar seu FBX em uma cena limpa. O teste encontrou 239 malhas editáveis e 25.634 faces após a exportação. [Render de Blender](Art/Gallery/Galeria_render.png)
 - A galeria é a primeira peça arquitetônica. O material procedural de carvalho no .blend requer um material equivalente ou mapas assados no Unreal. Na importação, avaliar combinação em uma malha ou em módulos por janela. O render serve à revisão da peça isolada.
