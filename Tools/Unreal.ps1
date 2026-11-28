@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Doctor','Build','MovementCheck','PlayMovementCheck')]
+    [ValidateSet('Doctor','Build','MovementCheck','PlayMovementCheck','ImportTavern','PlayTavern','ImportCity','PlayCity')]
     [string]$Action = 'Doctor',
     [string]$EngineRoot
 )
@@ -53,12 +53,15 @@ if ($Action -eq 'Build') {
     exit $LASTEXITCODE
 }
 
-if ($Action -eq 'MovementCheck') {
-    $script = Join-Path $PSScriptRoot 'bootstrap_movement_check.py'
+if ($Action -in @('MovementCheck','ImportTavern','ImportCity')) {
+    $filename = if ($Action -in @('ImportTavern','ImportCity')) { 'import_tavern.py' } else { 'bootstrap_movement_check.py' }
+    if ($Action -eq 'ImportCity') { $env:CAL_BUILD_CITY = '1' }
+    $script = Join-Path $PSScriptRoot $filename
     $editorCmd = Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
     & $editorCmd $project "-ExecutePythonScript=$script" -Unattended -NoSplash -stdout
     exit $LASTEXITCODE
 }
 
-& $editor $project /Game/Development/L_MovementCheck -game -log
+$map = if ($Action -eq 'PlayCity') { '/Game/BecoDaCal/Maps/L_BecoDaCal' } elseif ($Action -eq 'PlayTavern') { '/Game/BecoDaCal/Maps/L_TavernReview' } else { '/Game/Development/L_MovementCheck' }
+& $editor $project $map -game -log
 exit $LASTEXITCODE

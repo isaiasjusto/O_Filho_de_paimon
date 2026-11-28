@@ -36,6 +36,10 @@ class OFILHODEPAIMON_API ACoastCharacter : public ACharacter
 
 public:
     ACoastCharacter();
+    void ConfigureHarborCamera();
+    void EnableVillage();
+    bool TryVillageInteraction();
+    FText GetVillagePrompt() const;
     virtual void Tick(float DeltaSeconds) override;
     virtual void PawnClientRestart() override;
     virtual void UnPossessed() override;
@@ -65,6 +69,10 @@ protected:
 
 private:
     void CreateInput();
+    void Interact();
+    const AActor* FindVillageMarker(FName Tag) const;
+    const AActor* NearbyVillageMarker() const;
+    void ConfigureRoomCamera();
     void Move(const FInputActionValue& Value);
     void StartRun();
     void StopRun();
@@ -87,4 +95,9 @@ private:
     float IdleTime = 0.0f;
     bool bHasLastLocation = false;
     bool bRunRequested = false;
+    bool bVillageEnabled = false;
+    bool bInsideTavern = false;
+    double FlavorUntil = 0.0;
+    FText FlavorText;
+    TMap<FName, TWeakObjectPtr<AActor>> VillageMarkers;
 };

@@ -5,3 +5,8 @@
 /.vs/
 *.sln
 *.VC.db
+
+*.blend1
+/Art/Tavern/BlenderProduction.log
+
+__pycache__/

@@ -1,5 +1,22 @@
 # O Filho de Paimon · Unreal Engine
 
+## 28/11/2026 — Primeira aldeia jogável na Unreal
+
+- **Direção artística** · A taverna anterior foi aprovada pelo usuário como padrão-base provisório. Sua geometria foi incorporada à aldeia. A Casa do Sal, a Oficina de Redes e o salão tiveram materialização própria em Blender, com a mesma paleta de madeira, pedra e cal. A rua inclui uma praça comercial, um beco com desnível, a orla e um desembarcadouro.
+- **Exploração** · O mapa inicial na Unreal passa a ser L_BecoDaCal. Rávio tem sprites próprios em quatro direções, caminhada junto à câmera, corrida e interação pelo E. Ivo acompanha no exterior. Os moradores têm rotas curtas, pausas e reações de orientação à aproximação. A taverna pode ser visitada nos dois sentidos sem recarregar o nível. A Casa do Sal e a Oficina de Redes têm interações pela rua.
+- **Renderização** · Os passes compararam o ambiente frio inicial, a luz dourada mais forte e o equilíbrio final entre o sol costeiro e a iluminação localizada. O mapa usa DirectX 12, Lumen, sombras virtuais, nuvens volumétricas, materiais próprios e água animada. As figuras em Paper 2D recebem sombra e compensação de exposição.
+- **Validação e revisão** · O alvo Editor Win64 Development compilou. O mapa foi executado na Unreal 5.8.4 e a entrada e saída da taverna foram verificadas no jogo. [Capturas, vídeos, fontes e autoavaliação](Art/Beco/README.md).
+- **Limites observados** · O calçamento e os rochedos ainda têm leitura regular e facetada. Faltam mais planos de fundo urbanos e variação de mobília. Ivo e moradores têm animação em três quartos. As condições de desempenho fora da RTX 5060 ainda não foram avaliadas. A cidade segue em revisão artística.
+
+
+## 28/11/2026 — Taverna modelo e trecho navegável do Beco da Cal
+
+- A casa modelo recebeu galeria curva, telhado com telhas em relevo, arco modelado, caixilharia, toldo e ferragens. A rua tem desnível, rochas, vegetação, calçamento e mar animado.
+- Cinco revisões de render corrigiram a exposição, a altura do toldo, a atribuição dos materiais e a borda visível do mar. A câmera de exploração recebeu um enquadramento próprio.
+- [Evidências e comparação artística](Art/Tavern/README.md). A aprovação segue aberta. Interior, casa do sal, oficina de redes, Rávio, Ivo e moradores ainda estão pendentes.
+
+
+
 ## 28/11/2026 — Unreal instalada e mapa técnico validado
 
 - **Ambiente** · Unreal Engine 5.8.4, Visual Studio Build Tools 2026, MSVC 14.52.37029, Windows SDK 10.0.26100.0 e .NET Framework SDK 4.8 instalados. Paper 2D e Python do Editor disponíveis. O instalador do MSVC sinalizou reinício pendente e a validação foi concluída sem reiniciar.

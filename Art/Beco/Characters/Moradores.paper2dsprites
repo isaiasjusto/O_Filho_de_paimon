@@ -1,0 +1,239 @@
+{
+  "frames": {
+    "S_Ivo_0": {
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Ivo_1": {
+      "frame": {
+        "x": 96,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Ivo_2": {
+      "frame": {
+        "x": 192,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Ivo_3": {
+      "frame": {
+        "x": 288,
+        "y": 0,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Lento_0": {
+      "frame": {
+        "x": 0,
+        "y": 96,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Lento_1": {
+      "frame": {
+        "x": 96,
+        "y": 96,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Lento_2": {
+      "frame": {
+        "x": 192,
+        "y": 96,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Lento_3": {
+      "frame": {
+        "x": 288,
+        "y": 96,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Vanda_0": {
+      "frame": {
+        "x": 0,
+        "y": 192,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Vanda_1": {
+      "frame": {
+        "x": 96,
+        "y": 192,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Vanda_2": {
+      "frame": {
+        "x": 192,
+        "y": 192,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Vanda_3": {
+      "frame": {
+        "x": 288,
+        "y": 192,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Nara_0": {
+      "frame": {
+        "x": 0,
+        "y": 288,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Nara_1": {
+      "frame": {
+        "x": 96,
+        "y": 288,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Nara_2": {
+      "frame": {
+        "x": 192,
+        "y": 288,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    },
+    "S_Nara_3": {
+      "frame": {
+        "x": 288,
+        "y": 288,
+        "w": 96,
+        "h": 96
+      },
+      "rotated": false,
+      "trimmed": false,
+      "pivot": {
+        "x": 0.5,
+        "y": 0.9270833333333334
+      }
+    }
+  },
+  "meta": {
+    "app": "Beco da Cal",
+    "version": "1.0",
+    "image": "Moradores.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 384,
+      "h": 384
+    },
+    "scale": "1"
+  }
+}

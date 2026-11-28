@@ -1,10 +1,12 @@
 #include "CoastCharacter.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
+#include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -14,6 +16,7 @@
 #include "InputModifiers.h"
 #include "PaperFlipbook.h"
 #include "PaperFlipbookComponent.h"
+#include "TimerManager.h"
 
 namespace
 {
@@ -47,6 +50,181 @@ ACoastCharacter::ACoastCharacter()
     Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Camera"));
     Camera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     Camera->SetFieldOfView(38.0f);
+}
+
+void ACoastCharacter::ConfigureHarborCamera()
+{
+    CameraBoom->SetRelativeRotation(FRotator(-18.0, 70.0, 0.0));
+    CameraBoom->TargetArmLength = 1130.0f;
+    CameraBoom->TargetOffset = FVector(0.0, 0.0, 101.0);
+    CameraBoom->bDoCollisionTest = false;
+    Figure->SetLightingChannels(true, false, false);
+    Camera->SetFieldOfView(48.0f);
+    Camera->PostProcessBlendWeight = 0.0f;
+}
+
+void ACoastCharacter::ConfigureRoomCamera()
+{
+    CameraBoom->SetRelativeRotation(FRotator(-31.0, 106.0, 0.0));
+    CameraBoom->TargetArmLength = 929.0f;
+    CameraBoom->TargetOffset = FVector(0.0, 0.0, 128.0);
+    Figure->SetLightingChannels(false, true, false);
+    Camera->SetFieldOfView(53.0f);
+    Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
+    Camera->PostProcessSettings.AutoExposureBias = -2.0f;
+    Camera->PostProcessBlendWeight = 1.0f;
+}
+
+void ACoastCharacter::EnableVillage()
+{
+    bVillageEnabled = true;
+    const FName MarkerTags[] = {TEXT("CalTavernDoor"), TEXT("CalTavernOutside"), TEXT("CalTavernInside"),
+        TEXT("CalTavernExit"), TEXT("CalSaltDoor"), TEXT("CalNetDoor")};
+    for (TActorIterator<AActor> Marker(GetWorld()); Marker; ++Marker)
+    {
+        for (const FName Tag : MarkerTags)
+        {
+            if (Marker->ActorHasTag(Tag))
+            {
+                VillageMarkers.Add(Tag, *Marker);
+            }
+        }
+    }
+    ConfigureHarborCamera();
+    const ECoastFacing Directions[] = {ECoastFacing::South, ECoastFacing::North, ECoastFacing::West, ECoastFacing::East};
+    const TCHAR* DirectionNames[] = {TEXT("South"),TEXT("North"),TEXT("West"),TEXT("East")};
+    for (int32 Index = 0; Index < UE_ARRAY_COUNT(Directions); ++Index)
+    {
+        const auto Load = [&](const TCHAR* Motion)
+        {
+            const FString Name = FString::Printf(TEXT("FB_Ravio_%s_%s"),DirectionNames[Index],Motion);
+            const FString Path = TEXT("/Game/BecoDaCal/Characters/") + Name + TEXT(".") + Name;
+            return LoadObject<UPaperFlipbook>(nullptr,*Path);
+        };
+        FCoastDirectionArt& Art = DirectionArt.FindOrAdd(Directions[Index]);
+        Art.Idle = Load(TEXT("Idle"));
+        Art.Walk = Load(TEXT("Walk"));
+        Art.Run = Load(TEXT("Run"));
+    }
+    const bool bIdleLoaded = DirectionArt.FindChecked(ECoastFacing::South).Idle != nullptr;
+    UE_LOG(LogTemp, Display, TEXT("CAL_RAVIO_ACTIVE %s"), bIdleLoaded ? TEXT("yes") : TEXT("no"));
+}
+
+const AActor* ACoastCharacter::FindVillageMarker(FName Tag) const
+{
+    const TWeakObjectPtr<AActor>* Marker = VillageMarkers.Find(Tag);
+    return Marker ? Marker->Get() : nullptr;
+}
+
+const AActor* ACoastCharacter::NearbyVillageMarker() const
+{
+    if (!bVillageEnabled)
+    {
+        return nullptr;
+    }
+
+    const FName OutsideTags[] = {TEXT("CalTavernDoor"), TEXT("CalSaltDoor"), TEXT("CalNetDoor")};
+    const FName InsideTags[] = {TEXT("CalTavernExit")};
+    const TConstArrayView<FName> Search = bInsideTavern ? TConstArrayView<FName>(InsideTags)
+        : TConstArrayView<FName>(OutsideTags);
+    float BestDistance = FMath::Square(152.0f);
+    const AActor* Best = nullptr;
+    for (const FName Tag : Search)
+    {
+        const AActor* Marker = FindVillageMarker(Tag);
+        if (!Marker)
+        {
+            continue;
+        }
+        const float Distance = FVector::DistSquared2D(GetActorLocation(), Marker->GetActorLocation());
+        if (Distance < BestDistance)
+        {
+            Best = Marker;
+            BestDistance = Distance;
+        }
+    }
+    return Best;
+}
+
+FText ACoastCharacter::GetVillagePrompt() const
+{
+    if (GetWorld()->GetTimeSeconds() < FlavorUntil)
+    {
+        return FlavorText;
+    }
+    const AActor* Marker = NearbyVillageMarker();
+    if (!Marker)
+    {
+        return FText::GetEmpty();
+    }
+    if (Marker->ActorHasTag(TEXT("CalTavernDoor")))
+    {
+        return NSLOCTEXT("Cal", "Enter", "E  Entrar na taverna");
+    }
+    if (Marker->ActorHasTag(TEXT("CalTavernExit")))
+    {
+        return NSLOCTEXT("Cal", "Exit", "E  Voltar para o beco");
+    }
+    if (Marker->ActorHasTag(TEXT("CalSaltDoor")))
+    {
+        return NSLOCTEXT("Cal", "Salt", "E  Ler o aviso da Casa do Sal");
+    }
+    return NSLOCTEXT("Cal", "Nets", "E  Observar a Oficina de Redes");
+}
+
+bool ACoastCharacter::TryVillageInteraction()
+{
+    const AActor* Marker = NearbyVillageMarker();
+    if (!Marker)
+    {
+        return false;
+    }
+
+    if (Marker->ActorHasTag(TEXT("CalSaltDoor")) || Marker->ActorHasTag(TEXT("CalNetDoor")))
+    {
+        FlavorText = Marker->ActorHasTag(TEXT("CalSaltDoor"))
+            ? NSLOCTEXT("Cal", "SaltSign", "Sal grosso ao peso. A entrega sai na maré baixa.")
+            : NSLOCTEXT("Cal", "NetSign", "Redes de arrasto e cordas de cânhamo. Consertos no cais.");
+        FlavorUntil = GetWorld()->GetTimeSeconds() + 3.5;
+        return true;
+    }
+
+    const bool bEntering = !bInsideTavern;
+    const AActor* Destination = FindVillageMarker(bEntering ? TEXT("CalTavernInside") : TEXT("CalTavernOutside"));
+    if (!Destination || !TeleportTo(Destination->GetActorLocation(), GetActorRotation()))
+    {
+        return false;
+    }
+
+    bInsideTavern = bEntering;
+    bHasLastLocation = false;
+    GetCharacterMovement()->StopMovementImmediately();
+    if (bInsideTavern)
+    {
+        ConfigureRoomCamera();
+    }
+    else
+    {
+        ConfigureHarborCamera();
+    }
+    CameraBoom->bEnableCameraLag = false;
+    GetWorldTimerManager().SetTimerForNextTick([Weak = TWeakObjectPtr<ACoastCharacter>(this)]()
+    {
+        if (ACoastCharacter* Self = Weak.Get())
+        {
+            Self->CameraBoom->bEnableCameraLag = true;
+        }
+    });
+    UE_LOG(LogTemp, Display, TEXT("CAL_TAVERN_VISIT %s"), bInsideTavern ? TEXT("entered") : TEXT("exited"));
+    return true;
+}
+
+void ACoastCharacter::Interact()
+{
+    if (!TryVillageInteraction())
+    {
+        OnInteract();
+    }
 }
 
 void ACoastCharacter::CreateInput()
@@ -123,7 +301,7 @@ void ACoastCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
         Input->BindAction(RunAction, ETriggerEvent::Started, this, &ACoastCharacter::StartRun);
         Input->BindAction(RunAction, ETriggerEvent::Completed, this, &ACoastCharacter::StopRun);
         Input->BindAction(RunAction, ETriggerEvent::Canceled, this, &ACoastCharacter::StopRun);
-        Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ACoastCharacter::OnInteract);
+        Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ACoastCharacter::Interact);
     }
 }
 
@@ -153,6 +331,18 @@ void ACoastCharacter::Tick(float DeltaSeconds)
     Super::Tick(DeltaSeconds);
 
     const FVector Location = GetActorLocation();
+    if (bVillageEnabled && !bInsideTavern && Location.Z < -270.0)
+    {
+        if (const AActor* Shore = FindVillageMarker(TEXT("CalTavernOutside")))
+        {
+            if (TeleportTo(Shore->GetActorLocation(), GetActorRotation()))
+            {
+                GetCharacterMovement()->StopMovementImmediately();
+                bHasLastLocation = false;
+                return;
+            }
+        }
+    }
     FVector Delta = bHasLastLocation ? Location - LastLocation : FVector::ZeroVector;
     bHasLastLocation = true;
     LastLocation = Location;
@@ -162,7 +352,10 @@ void ACoastCharacter::Tick(float DeltaSeconds)
     const bool bWalking = Speed > 10.0f && Delta.SizeSquared() > 0.0025;
     const bool bRunning = bWalking && bRunRequested && Speed > WalkSpeed + 20.0f;
     const FRotator ViewYaw(0.0, Camera->GetComponentRotation().Yaw, 0.0);
-    Figure->SetWorldRotation(ViewYaw + FRotator(0.0, 90.0, 0.0));
+    const APlayerController* Player = Cast<APlayerController>(GetController());
+    const double FigureYaw = Player && Player->PlayerCameraManager
+        ? Player->PlayerCameraManager->GetCameraRotation().Yaw : ViewYaw.Yaw;
+    Figure->SetWorldRotation(FRotator(0.0, FigureYaw + 90.0, 0.0));
 
     if (bWalking)
     {
