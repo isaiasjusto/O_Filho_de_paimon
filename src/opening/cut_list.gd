@@ -8,7 +8,7 @@ const SHOTS := [
 	{"until": 52.5, "art": "chaos", "start": Vector2(0.26, -0.08), "stop": Vector2(-0.27, 0.14), "zoom": Vector2(1.02, 1.19), "fx": 4, "grade": Color("563368")},
 	{"until": 62.5, "art": "prison", "start": Vector2(0.36, -0.30), "stop": Vector2(-0.14, 0.20), "zoom": Vector2(1.08, 1.28), "fx": 5, "grade": Color("573163"), "actors": "transformation"},
 	{"until": 71.25, "art": "duel", "start": Vector2(-0.34, -0.41), "stop": Vector2(0.45, 0.12), "zoom": Vector2(1.44, 1.09), "fx": 6, "grade": Color("60335b"), "actors": "wings"},
-	{"until": 80.0, "art": "title", "start": Vector2(0.31, 0.08), "stop": Vector2(0.02, -0.13), "zoom": Vector2(1.17, 1.05), "fx": 7, "grade": Color("303b57")},
+	{"until": 80.0, "art": "region_tower", "start": Vector2(0.31, 0.08), "stop": Vector2(0.02, -0.13), "zoom": Vector2(1.17, 1.05), "fx": 7, "grade": Color("303b57")},
 ]
 const DURATION := 80.0
 

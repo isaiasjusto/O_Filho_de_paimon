@@ -10,6 +10,8 @@ O jogo salva as configurações e o início do último ambiente ou batalha alcan
 
 **Assistir abertura** reproduz a montagem de 80 segundos. Use **Pular** ou Esc para voltar ao menu.
 
+O prólogo começa na aldeia costeira. Procure Ivo junto ao poço e explore a taverna, a forja ou a igreja antes de seguir à Estrada dos Peregrinos. Use **E** no teclado ou **A** no controle para falar, examinar objetos e atravessar portas. **M** ou **Back** abre o mapa regional. O mapa marca os lugares descobertos conforme você chega a eles.
+
 ## Controles
 
 - Menu e diálogo: setas, Enter, Espaço ou mouse.

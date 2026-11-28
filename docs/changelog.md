@@ -30,3 +30,10 @@
 
 - Rávio ganhou quadros de repouso, caminhada, corrida e interação com orientação frontal/traseira e espelhamento lateral, aceleração, sombra e passos distintos por ambiente.
 - O menu recebeu **Assistir abertura**, uma montagem original de 80 segundos com oito planos, trilha própria e opção de pular.
+
+## 27/11/2026 — Região demonstrativa da Torre Esquecida
+
+- Aldeia 2,5D com rua, mercado, cais, cemitério e três interiores com portas, moradores e objetos interativos.
+- Caminhada e corrida orientadas em oito direções, colisão física, cadência ligada à distância, sombras e passos posicionais.
+- Companheiro provisório Ivo, rotinas antes e depois das conversas, caminho de ida e volta até a torre, emboscada tática no bosque e mapa de descoberta.
+- A torre é uma prisão ritual isolada. A descida, a libertação e os combates existentes permanecem acessíveis depois da chegada.

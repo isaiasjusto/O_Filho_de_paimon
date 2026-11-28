@@ -7,7 +7,7 @@ var background: TextureRect
 
 func _ready() -> void:
 	super()
-	background = picture("title", Rect2(-12, -8, 1304, 736))
+	background = picture("region_tower", Rect2(-12, -8, 1304, 736))
 	var cloth := ShaderMaterial.new()
 	cloth.shader = preload("res://assets/cape.gdshader")
 	background.material = cloth

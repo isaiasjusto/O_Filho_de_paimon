@@ -101,17 +101,25 @@ func run() -> void:
 	if not await stage_is("village"): quit(1); return
 	var field: Control = game.active
 	await screenshot("04-aldeia")
-	var start: Vector2 = field.feet
-	var detour: PackedVector2Array = field.surface.route(Vector2(660, 460), Vector2(598, 375))
-	expect(detour.size() > 1, "rota por clique contorna obstáculo")
-	field.destination = field.villagers[0]
-	field.walking = true
-	await create_timer(0.90).timeout
-	expect(start.distance_to(field.feet) > 20.0, "movimento na aldeia")
+	field.hero.position = field.residents["companion"].actor.position + Vector3(0, 0, 0.48)
 	await key(KEY_E)
-	expect(field.speech.visible, "fala de morador")
-	field.feet = field.exit_point
-	await key(KEY_E)
+	expect(field.message.visible and profile.companion_joined, "Ivo acompanha a viagem")
+	var route_ids := ["pilgrim_road", "hanged_woods", "woods_trial", "chapel_ruins", "gorge", "tower_gate", "lighthouse"]
+	for destination in route_ids:
+		field = game.active
+		if game.stage == "woods_trial":
+			await play_battle(field)
+			var exit_battle := find_button(field, "Prosseguir")
+			if not exit_battle: quit(1); return
+			exit_battle.pressed.emit()
+		else:
+			var trigger_id := "road" if game.stage == "village" else "forward"
+			for candidate in field.world.interactions:
+				if candidate.id == trigger_id:
+					field.hero.position = field.flat(candidate.point)
+					await key(KEY_E)
+					break
+		if not await stage_is(destination): quit(1); return
 	if not await stage_is("lighthouse"): quit(1); return
 	await screenshot("05-farol")
 	for trip in [["lighthouse", "corridors"], ["corridors", "crawl"], ["crypt", "watch"], ["prison", "bind"], ["threshold", "seal_fight"]]:

@@ -37,3 +37,14 @@ O teste usa perfis separados para preservar o salvamento do jogador. As dez capt
 godot --headless --path . --script tests/opening_test.gd -- --test-profile
 godot --path . --script tests/opening_test.gd -- --test-profile --capture --full
 ```
+
+## 27/11/2026 — Aldeia e percurso regional
+
+- `REGION_OK` na janela do Godot com OpenGL. O teste verificou caminhada e passos por distância, desvio e bloqueio do poço, variação de luz em repouso, rotina do pescador, recrutamento e acompanhamento de Ivo, mapa, item na forja, retorno pelas três portas e entrada no encontro do bosque.
+- `PROLOGUE_OK` atravessou a nova rota, venceu a emboscada e percorreu a descida até o encerramento. `OPENING_AND_WALK_OK` verificou novamente a abertura e as poses de exploração.
+- As capturas `regiao-*.png` e o vídeo `regiao-movimento.avi` mostram a renderização do jogo, com percurso por pontos na rua e entrada na taverna. O teste usa perfil separado.
+
+```powershell
+godot --path . --script tests/region_test.gd -- --test-profile --capture
+godot --path . --write-movie res://docs/screenshots/regiao-movimento.avi --fixed-fps 24 --script tests/region_test.gd -- --test-profile --capture --video
+```

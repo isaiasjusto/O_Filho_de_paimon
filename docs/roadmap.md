@@ -12,7 +12,7 @@ Antes de avançar para o Capítulo I, a próxima revisão do prólogo prioriza a
 ## Evolução da jogabilidade
 
 1. Movimentação de Rávio na exploração. Os ciclos de repouso, caminhada, corrida e interação já estão integrados.
-2. Reconstrução da aldeia e, em seguida, interiores exploráveis e rotinas de NPCs.
+2. Região demonstrativa da aldeia com três interiores, rotinas de NPCs, companheiro e mapa regional. A rota inicial já liga a aldeia à torre por quatro trechos intermediários. A expansão de residências e rotinas em escala de cidade fica para depois da avaliação visual da demonstração.
 3. Apresentação do terreno e menu contextual de combate.
 4. Animações de espada e defesa; implementação jogável da Bola do Caos.
 5. Transições de exploração e combate, fuga e queda do farol.

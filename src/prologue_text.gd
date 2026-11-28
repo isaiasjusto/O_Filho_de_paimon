@@ -9,9 +9,9 @@ const INTRO := [
 	"Aqueles que cultuavam outros deuses foram condenados.",
 	"Aldeias desapareceram. Nomes foram esquecidos. A fé tornou-se uma sentença.",
 	"Ainda assim, entre aqueles que sobreviveram, uma antiga profecia permaneceu viva.",
-	"Nas profundezas de um farol esquecido, repousava aquele que faria os céus responderem por seus pecados.",
+	"Nas profundezas de uma torre esquecida, repousava aquele que faria os céus responderem por seus pecados.",
 	"E naquela noite, uma criança decidiu procurá-lo.",
-	"PRÓLOGO — O FAROL ESQUECIDO",
+	"PRÓLOGO — A TORRE ESQUECIDA",
 ]
 const CHAMBER := [
 	[0, "Você... está vivo?"],

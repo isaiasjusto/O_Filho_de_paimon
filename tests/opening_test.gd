@@ -45,6 +45,7 @@ func run() -> void:
 	capture = OS.get_cmdline_user_args().has("--capture") and DisplayServer.get_name() != "headless"
 	var full := OS.get_cmdline_user_args().has("--full")
 	profile = root.get_node("GameState")
+	profile.reset_journey()
 	profile.save_checkpoint("village")
 	game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -93,25 +94,24 @@ func run() -> void:
 	game.open_stage("village")
 	if not await stage_is("village"): quit(1); return
 	var field: Control = game.active
-	var actor: Node2D = field.hero
-	expect(actor.sprite.sprite_frames.get_frame_count(&"walk_front") == 4, "quatro poses de caminhada")
-	expect(actor.sprite.sprite_frames.get_frame_count(&"run_back") == 4, "quatro poses de corrida posterior")
-	expect(actor.sprite.sprite_frames.get_frame_count(&"touch_front") == 2, "duas poses de interação")
+	var actor: CharacterBody3D = field.hero
+	expect(actor.sprite.sprite_frames.get_frame_count(&"walk_4") == 4, "quatro poses de caminhada")
+	expect(actor.sprite.sprite_frames.get_frame_count(&"run_0") == 4, "quatro poses de corrida posterior")
 	Input.action_press("walk_up")
 	await create_timer(0.36).timeout
-	expect(actor.sprite.animation == &"walk_back", "caminhada para o fundo do cenário")
+	expect(actor.sprite.animation == &"walk_0", "caminhada para o fundo do cenário")
 	Input.action_press("run")
 	await create_timer(0.16).timeout
-	expect(actor.sprite.animation == &"run_back", "mudança para corrida")
+	expect(actor.sprite.animation == &"run_0", "mudança para corrida")
 	await screenshot("movimento-corrida")
 	Input.action_release("walk_up")
 	Input.action_release("run")
 	await create_timer(0.29).timeout
-	expect(actor.sprite.animation == &"idle_back", "desaceleração e repouso orientado")
-	field.feet = field.villagers[0] + Vector2(0, 20)
+	expect(actor.sprite.animation == &"idle_0", "desaceleração e repouso orientado")
+	actor.position = field.residents["companion"].actor.position + Vector3(0, 0, 0.5)
 	field.interact()
 	await create_timer(0.10).timeout
-	expect(actor.sprite.animation == &"touch_back", "reação de interação ilustrada")
+	expect(field.message.visible, "reação de interação")
 	if not failed: print("OPENING_AND_WALK_OK")
 	game.queue_free()
 	await process_frame

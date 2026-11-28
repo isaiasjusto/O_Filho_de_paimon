@@ -2,7 +2,7 @@ extends Node
 
 var chapters_completed: int = 0
 var paimon_restored_essence: int = 1
-var current_chapter: String = "Prólogo: O Farol Esquecido"
+var current_chapter: String = "Prólogo: A Torre Esquecida"
 
 const RESOLUTIONS := [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080)]
 const LIMITS := {"resolution": 3, "display": 1, "vsync": 1, "fps": 3, "master": 100, "music": 100, "effects_audio": 100, "voices": 100, "speed": 3, "auto": 1, "effects": 100}
@@ -11,6 +11,10 @@ const CHECKPOINTS := preload("res://src/descent.gd").CHECKPOINTS
 var settings := {"resolution": 1, "display": 0, "vsync": 1, "fps": 1, "master": 75, "music": 55, "effects_audio": 70, "voices": 65, "speed": 1, "auto": 0, "effects": 65}
 var checkpoint := ""
 var tonic_bonus := 0
+var companion_joined := false
+var regional_tonic := false
+var known_region := 0
+var woods_cleared := false
 var sound: Node
 var settings_path := "user://settings.cfg"
 var save_path := "user://prologue.cfg"
@@ -26,9 +30,9 @@ func _ready() -> void:
 	load_profile()
 
 func bind_exploration() -> void:
-	var keys := [[KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT], [KEY_W, KEY_UP], [KEY_S, KEY_DOWN], [KEY_SHIFT], [KEY_E]]
-	var actions := ["walk_left", "walk_right", "walk_up", "walk_down", "run", "interact"]
-	var pad := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_A]
+	var keys := [[KEY_A, KEY_LEFT], [KEY_D, KEY_RIGHT], [KEY_W, KEY_UP], [KEY_S, KEY_DOWN], [KEY_SHIFT], [KEY_E], [KEY_M]]
+	var actions := ["walk_left", "walk_right", "walk_up", "walk_down", "run", "interact", "region_map"]
+	var pad := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_A, JOY_BUTTON_BACK]
 	for i in actions.size():
 		var action: String = actions[i]
 		if InputMap.has_action(action): continue
@@ -54,11 +58,17 @@ func load_profile() -> void:
 			if value is int:
 				settings[key] = clampi(value, 0, LIMITS[key])
 	checkpoint = ""
+	reset_journey()
 	file = ConfigFile.new()
 	if file.load(save_path) == OK and file.get_value("save", "version", 0) == 1:
 		var value = file.get_value("save", "stage", "")
 		if value in CHECKPOINTS:
 			checkpoint = value
+			companion_joined = file.get_value("save", "companion", false) == true
+			regional_tonic = file.get_value("save", "salts", false) == true
+			known_region = clampi(int(file.get_value("save", "route", 0)), 0, 5)
+			woods_cleared = file.get_value("save", "woods_cleared", false) == true
+			tonic_bonus = clampi(int(file.get_value("save", "bonus", 0)), 0, 1)
 	apply_video()
 	apply_audio()
 
@@ -68,8 +78,20 @@ func save_checkpoint(stage: String) -> void:
 	var file := ConfigFile.new()
 	file.set_value("save", "version", 1)
 	file.set_value("save", "stage", stage)
+	file.set_value("save", "companion", companion_joined)
+	file.set_value("save", "salts", regional_tonic)
+	file.set_value("save", "route", known_region)
+	file.set_value("save", "woods_cleared", woods_cleared)
+	file.set_value("save", "bonus", tonic_bonus)
 	if file.save(save_path) == OK:
 		checkpoint = stage
+
+func reset_journey() -> void:
+	companion_joined = false
+	regional_tonic = false
+	known_region = 0
+	woods_cleared = false
+	tonic_bonus = 0
 
 func update_setting(key: String, value: int) -> void:
 	if not LIMITS.has(key):

@@ -43,7 +43,7 @@ func _ready() -> void:
 
 func setup_dialogue() -> void:
 	panel(Rect2(24, 24, 348, 64))
-	label("O FAROL ESQUECIDO", Rect2(43, 31, 300, 27), 21, GOLD)
+	label("A TORRE ESQUECIDA", Rect2(43, 31, 300, 27), 21, GOLD)
 	label("Ruínas subterrâneas  /  Câmara selada", Rect2(43, 55, 300, 21), 14, MUTE)
 	dialogues.append(button("Pular", Rect2(914, 27, 100, 38), begin_release))
 	auto_button = button("", Rect2(1023, 27, 105, 38), toggle_auto)

@@ -4,7 +4,16 @@ const SCENES := {
 	"title": preload("res://scenes/title.tscn"),
 	"opening": preload("res://scenes/opening.tscn"),
 	"intro": preload("res://scenes/narrative.tscn"),
-	"village": preload("res://scenes/exploration.tscn"),
+	"village": preload("res://scenes/region.tscn"),
+	"pilgrim_road": preload("res://scenes/region.tscn"),
+	"hanged_woods": preload("res://scenes/region.tscn"),
+	"chapel_ruins": preload("res://scenes/region.tscn"),
+	"gorge": preload("res://scenes/region.tscn"),
+	"tower_gate": preload("res://scenes/region.tscn"),
+	"inn": preload("res://scenes/region.tscn"),
+	"smithy": preload("res://scenes/region.tscn"),
+	"church": preload("res://scenes/region.tscn"),
+	"woods_trial": preload("res://scenes/combat.tscn"),
 	"lighthouse": preload("res://scenes/exploration.tscn"),
 	"corridors": preload("res://scenes/exploration.tscn"),
 	"crypt": preload("res://scenes/exploration.tscn"),
@@ -42,10 +51,15 @@ func open_stage(next: String, instant := false) -> void:
 		await create_tween().tween_property(curtain, "modulate:a", 1.0, 0.46).finished
 		remove_child(active)
 		active.queue_free()
+	var previous := stage
 	stage = next
+	if next == "intro" and previous == "title": GameState.reset_journey()
+	if previous == "woods_trial" and next == "chapel_ruins": GameState.woods_cleared = true
 	active = SCENES[next].instantiate()
 	if "stage" in active:
 		active.stage = next
+	if "previous_stage" in active:
+		active.previous_stage = previous
 	active.requested.connect(open_stage)
 	add_child(active)
 	if next != "title" and next != "opening":

@@ -74,7 +74,7 @@ func _ready() -> void:
 		hud_label("✧  Baú", Rect2(chest_point - Vector2(15, 55), Vector2(90, 24)), 16, GOLD).reparent(world)
 	var banner := panel(Rect2(26, 25, 347, 70))
 	banner.z_index = 20
-	hud_label("PRÓLOGO  /  O FAROL ESQUECIDO", Rect2(43, 33, 325, 20), 14, GOLD)
+	hud_label("PRÓLOGO  /  A TORRE ESQUECIDA", Rect2(43, 33, 325, 20), 14, GOLD)
 	hud_label(map_info[1], Rect2(43, 52, 325, 36), 26)
 	hint = hud_label("", Rect2(26, 662, 1228, 40), 20, IVORY, true)
 	speech_frame = panel(Rect2(288, 538, 704, 110))
