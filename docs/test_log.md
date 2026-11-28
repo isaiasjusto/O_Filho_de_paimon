@@ -3,13 +3,13 @@
 ## 27/11/2026 — Unificação visual da aldeia
 
 - O teste regional verifica a sinalização das portas trancadas da forja e da igreja, a recusa de chamadas diretas para esses interiores, o tônico no exterior, a ida e volta da taverna com Rávio e Ivo em HD-2D e a saída bloqueada da demonstração. O percurso normal do prólogo segue disponível.
-- O Godot gerou dois vídeos a 24 fps em `build/art-review/`. A exploração tem 478 quadros e mostra a tentativa nas duas portas fechadas. A ida e volta da taverna tem 423 quadros e percorre as duas transições dentro do jogo. O teste local confirmou que Rávio sobe o desnível da igreja.
+- O Godot gerou dois vídeos a 24 fps. A [exploração](screenshots/arquivo-godot/aldeia-unificada-exploracao.mp4) tem 478 quadros e mostra a tentativa nas duas portas fechadas. A [ida e volta da taverna](screenshots/arquivo-godot/aldeia-unificada-taverna-ida-e-volta.mp4) tem 423 quadros e percorre as duas transições. O teste local confirmou que Rávio sobe o desnível da igreja.
 - [Rua](screenshots/aldeia-unificada-rua.png) e [taverna](screenshots/aldeia-unificada-taverna.png) renderizadas em Forward+ na RTX 5060. Aprovação artística pendente.
 
 ## 27/11/2026 — Reconstrução artística, branch `art-rework-hd2d`
 
 - A exploração regional passou em Forward+ (Vulkan) e Compatibility (OpenGL) no Godot 4.7.2 com a RTX 5060. Os testes de abertura, caminhada, inicialização e conclusão do prólogo passaram.
-- As gravações locais em `build/art-review/` foram renderizadas no Godot em 1280 × 720 a 24 fps. A exploração tem 931 quadros (38,8 s), a caminhada e corrida têm 298 (12,4 s) e a rotina dos moradores tem 650 (27,1 s). No teste de rotinas, os cinco moradores percorreram seus trajetos, houve conversa na banca e entrada por uma porta enquanto Rávio permaneceu parado.
+- As gravações foram renderizadas no Godot em 1280 × 720 a 24 fps. A [exploração](screenshots/arquivo-godot/aldeia-rework-exploracao.mp4) tem 931 quadros (38,8 s), a [caminhada e corrida](screenshots/arquivo-godot/aldeia-rework-passadas.mp4) têm 298 (12,4 s) e a [rotina dos moradores](screenshots/arquivo-godot/aldeia-rework-moradores.mp4) tem 650 (27,1 s). No teste de rotinas, os cinco moradores percorreram seus trajetos, houve conversa na banca e entrada por uma porta enquanto Rávio permaneceu parado.
 - [Rua](screenshots/aldeia-rework-rua.png), [taverna](screenshots/aldeia-rework-taverna.png) e [cais](screenshots/aldeia-rework-cais.png). A captação foi feita com percursos automatizados dentro do jogo. A avaliação artística continua pendente.
 
 ## 27/11/2026 — Aldeia HD-2D
