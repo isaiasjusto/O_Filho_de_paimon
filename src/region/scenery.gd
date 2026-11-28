@@ -3,15 +3,17 @@ extends Node3D
 const Nav := preload("res://src/region/nav.gd")
 const STONE := preload("res://assets/art/stone.png")
 const OCEAN := preload("res://assets/region_ocean.gdshader")
+const Workshop := preload("res://src/region/diorama/workshop.gd")
+var workshop
+var diorama := false
 var nav
 var mats := {}
-var facades: Array[Material] = []
-var sidewalls: Array[Material] = []
 var wind: Array[Node3D] = []
 var fire: Array[OmniLight3D] = []
 var doors := {}
 
-func prepare(area: Rect2) -> void:
+func prepare(area: Rect2, visual := "") -> void:
+	diorama = visual in ["village", "inn"]
 	nav = Nav.new(area)
 	mats.stone = material(Color("aea79b"), STONE, 3.0)
 	mats.wall = material(Color("8c8c90"), STONE, 2.0)
@@ -31,20 +33,6 @@ func prepare(area: Rect2) -> void:
 	mats.flame = material(Color("ffcb76"))
 	mats.flame.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mats.rug = material(Color("8b5357"), optional_texture("rug"), 1.4)
-	var fac := optional_texture("facades")
-	var sides := optional_texture("street_sides")
-	for i in 3:
-		var front := material(Color("d5c9c3"))
-		if fac:
-			front.albedo_texture = fac
-			front.uv1_scale.x = 0.326
-			front.uv1_offset.x = i / 3.0 + 0.003
-		facades.append(front)
-		var side := material(Color("a59da1"), sides)
-		if sides:
-			side.uv1_scale.x = 0.494
-			side.uv1_offset.x = 0.003 if i == 0 else 0.503
-		sidewalls.append(side)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -52,6 +40,37 @@ func prepare(area: Rect2) -> void:
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.environment.ambient_light_color = Color("a4aac5")
 	env.environment.ambient_light_energy = 0.65
+	if diorama:
+		var exterior := visual == "village"
+		var advanced := RenderingServer.get_current_rendering_method() == "forward_plus"
+		env.environment.background_color = Color("a0b9bb") if exterior else Color("201b20")
+		env.environment.ambient_light_color = Color("c3d6dc") if exterior else Color("e0cdbe")
+		env.environment.ambient_light_energy = 0.76 if exterior else 0.57
+		if exterior:
+			var sky := Sky.new()
+			var air := ProceduralSkyMaterial.new()
+			air.sky_top_color = Color("7298a7")
+			air.sky_horizon_color = Color("d1c7b4")
+			air.ground_horizon_color = Color("a6b9b7")
+			air.ground_bottom_color = Color("6e8d96")
+			sky.sky_material = air
+			env.environment.sky = sky
+			env.environment.background_mode = Environment.BG_SKY
+			env.environment.fog_enabled = true
+			env.environment.fog_light_color = Color("b3c3c0")
+			env.environment.fog_density = 0.0016
+		if advanced:
+			env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+			env.environment.ssao_enabled = true
+			env.environment.ssao_radius = 0.80
+			env.environment.ssao_intensity = 1.39
+			env.environment.ssr_enabled = exterior
+			env.environment.ssr_max_steps = 32
+			env.environment.glow_enabled = true
+			env.environment.glow_intensity = 0.28
+			env.environment.glow_hdr_threshold = 1.10
+			env.environment.glow_bloom = 0.03
+		workshop = Workshop.new(self)
 	add_child(env)
 	var moon := DirectionalLight3D.new()
 	moon.rotation_degrees = Vector3(-52, -30, 0)
@@ -59,6 +78,13 @@ func prepare(area: Rect2) -> void:
 	moon.light_energy = 0.78
 	moon.shadow_enabled = true
 	moon.directional_shadow_max_distance = 32
+	if diorama:
+		moon.rotation_degrees = Vector3(-44, -35, 0)
+		moon.light_color = Color("ffedce") if visual == "village" else Color("f8d0a3")
+		moon.light_energy = 1.28 if visual == "village" else 0.56
+		moon.directional_shadow_max_distance = 44
+		moon.shadow_blur = 2.0
+		moon.light_angular_distance = 1.35
 	add_child(moon)
 
 func optional_texture(key: String) -> Texture2D:
@@ -107,69 +133,23 @@ func plane(at: Vector3, size: Vector2, surface: Material) -> MeshInstance3D:
 	shape.size = size
 	return mesh_at(shape, at, surface)
 
-func floor_area(area: Rect2, key := "stone") -> void:
+func floor_area(area: Rect2, key := "stone", visible_floor := Rect2()) -> void:
+	var visible_span := visible_floor if visible_floor.has_area() else area
 	var center := area.get_center()
+	var middle := visible_span.get_center()
 	var floor_material: StandardMaterial3D = mats[key].duplicate()
-	floor_material.uv1_scale = Vector3(area.size.x * 0.43, area.size.y * 0.43, 1)
-	plane(Vector3(center.x, 0, center.y), area.size, floor_material)
+	floor_material.uv1_scale = Vector3(visible_span.size.x * 0.43, visible_span.size.y * 0.43, 1)
+	plane(Vector3(middle.x, 0, middle.y), visible_span.size, floor_material)
 	for data in [
-		[Vector3(area.position.x - 0.15, 1, center.y), Vector3(0.30, 2, area.size.y + 0.6)],
+		[Vector3(area.position.x - 0.15, 0.7, center.y), Vector3(0.30, 2.6, area.size.y + 0.6)],
 		[Vector3(area.end.x + 0.15, 1, center.y), Vector3(0.30, 2, area.size.y + 0.6)],
-		[Vector3(center.x, 1, area.position.y - 0.15), Vector3(area.size.x + 0.6, 2, 0.30)],
-		[Vector3(center.x, 1, area.end.y + 0.15), Vector3(area.size.x + 0.6, 2, 0.30)],
+		[Vector3(center.x, 0.7, area.position.y - 0.15), Vector3(area.size.x + 0.6, 2.6, 0.30)],
+		[Vector3(center.x, 0.7, area.end.y + 0.15), Vector3(area.size.x + 0.6, 2.6, 0.30)],
 	]:
 		block(data[0], data[1])
 
-func roof(at: Vector3, width: float, depth: float, rise: float) -> void:
-	var front := SurfaceTool.new()
-	front.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var a := Vector3(-width * 0.5, 0, depth * 0.5)
-	var b := Vector3(0, rise, depth * 0.5)
-	var c := Vector3(width * 0.5, 0, depth * 0.5)
-	var back := Vector3(0, 0, -depth)
-	for face in [[a, b, b + back, a + back], [b, c, c + back, b + back]]:
-		for index in [0, 2, 1, 0, 3, 2]:
-			front.set_uv([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)][index])
-			front.add_vertex(face[index])
-	front.generate_normals()
-	var slates: StandardMaterial3D = mats.roof.duplicate()
-	slates.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mesh_at(front.commit(), at, slates)
-	var ends := SurfaceTool.new()
-	ends.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for v in [a, b, c, c + back, b + back, a + back]:
-		ends.add_vertex(v)
-	ends.generate_normals()
-	var gable: StandardMaterial3D = mats.wood.duplicate()
-	gable.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mesh_at(ends.commit(), at, gable)
-	box(at + Vector3(0, rise + 0.025, 0), Vector3(0.13, 0.11, depth + 0.12), mats.iron)
-
-func building(center: Vector2, width: float, depth: float, height: float, variant: int) -> void:
-	var body := Vector3(center.x, height * 0.5, center.y)
-	box(body, Vector3(width, height, depth), mats.wall, true)
-	var facade := QuadMesh.new()
-	facade.size = Vector2(width - 0.02, height)
-	mesh_at(facade, body + Vector3(0, 0, depth * 0.5 + 0.012), facades[variant])
-	box(Vector3(center.x, 0.17, center.y), Vector3(width + 0.23, 0.34, depth + 0.25), mats.wall)
-	roof(Vector3(center.x, height, center.y), width + 0.60, depth + 0.68, 1.35 + 0.14 * width)
-	for side in [-1.0, 1.0]:
-		box(Vector3(center.x + side * (width * 0.5 - 0.07), height * 0.5, center.y + depth * 0.5 + 0.06), Vector3(0.18, height, 0.17), mats.wood)
-		var elevation := QuadMesh.new()
-		elevation.size = Vector2(depth, height)
-		var wall := mesh_at(elevation, body + Vector3(side * (width * 0.5 + 0.027), 0, 0), sidewalls[variant])
-		wall.rotation.y = side * PI * 0.5
-		box(body + Vector3(side * (width * 0.5 + 0.02), height * 0.32, 0), Vector3(0.20, 0.15, depth + 0.1), mats.wood)
-	for x in [-0.34, 0.34]:
-		var lean := box(body + Vector3(x * width, height * 0.5 + 0.43, depth * 0.5 + 0.38), Vector3(0.12, 0.72, 0.12), mats.wood)
-		lean.rotation.z = x * -1.35
-	box(body + Vector3(0, height * 0.5 + 0.67, depth * 0.5 + 0.38), Vector3(0.13, 1.34, 0.13), mats.wood)
-	box(body + Vector3(0, height * 0.50, depth * 0.5 + 0.39), Vector3(width + 0.44, 0.17, 0.16), mats.wood)
-	var chimney := Vector3(center.x - width * 0.28, height + 1.36, center.y - 0.32)
-	box(chimney, Vector3(0.57, 1.26, 0.60), mats.wall)
-	box(chimney + Vector3.UP * 0.62, Vector3(0.70, 0.14, 0.72), mats.wall)
-	if variant != 2: smoke(chimney + Vector3.UP * 0.73)
-	lantern(Vector3(center.x + width * 0.32, 1.30, center.y + depth * 0.5 + 0.7), 0.96)
+func building(center: Vector2, width: float, depth: float, height: float, variant: int, door_id := "") -> void:
+	workshop.shell(center, width, depth, height, variant, door_id)
 
 func doorway(id: String, point: Vector2, width: float, height: float) -> void:
 	var shade := material(Color("201520"))
@@ -321,31 +301,12 @@ func flag(at: Vector3) -> void:
 
 func water(at: Vector3, dimensions: Vector2) -> void:
 	var waves := ShaderMaterial.new()
-	waves.shader = OCEAN
+	waves.shader = preload("res://assets/aldeia_water.gdshader") if diorama else OCEAN
 	plane(at, dimensions, waves)
 
-func prop(kind: int, point: Vector2, height: float, width: float, depth: float) -> bool:
-	var sheet := optional_texture("street_props")
-	if not sheet: return false
-	var art := AtlasTexture.new()
-	art.atlas = sheet
-	var size := Vector2(sheet.get_size()) * 0.5
-	art.region = Rect2(Vector2(kind % 2, floori(kind / 2.0)) * size, size)
-	art.filter_clip = true
-	var prop_sprite := Sprite3D.new()
-	prop_sprite.texture = art
-	prop_sprite.pixel_size = height / size.y
-	prop_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
-	prop_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
-	prop_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	prop_sprite.shaded = true
-	prop_sprite.modulate = Color("e2d4cd")
-	add_child(prop_sprite)
-	prop_sprite.position = Vector3(point.x, height * 0.43, point.y)
-	if width > 0: block(Vector3(point.x, 0.55, point.y), Vector3(width, 1.1, depth))
-	return true
 
 func tick(clock: float, intensity: float) -> void:
+	if workshop: workshop.tick(clock)
 	for i in wind.size():
 		wind[i].rotation.z = sin(clock * 1.75 + i * 2.51) * 0.09 * intensity
 		wind[i].rotation.x = cos(clock * 1.13 + i * 0.67) * 0.06 * intensity

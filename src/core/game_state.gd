@@ -60,7 +60,7 @@ func load_profile() -> void:
 	checkpoint = ""
 	reset_journey()
 	file = ConfigFile.new()
-	if file.load(save_path) == OK and file.get_value("save", "version", 0) == 1:
+	if not OS.get_cmdline_user_args().has("--aldeia-demo") and file.load(save_path) == OK and file.get_value("save", "version", 0) == 1:
 		var value = file.get_value("save", "stage", "")
 		if value in CHECKPOINTS:
 			checkpoint = value
@@ -74,6 +74,9 @@ func load_profile() -> void:
 
 func save_checkpoint(stage: String) -> void:
 	if stage not in CHECKPOINTS:
+		return
+	if OS.get_cmdline_user_args().has("--aldeia-demo"):
+		checkpoint = stage
 		return
 	var file := ConfigFile.new()
 	file.set_value("save", "version", 1)

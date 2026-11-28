@@ -5,7 +5,7 @@ var game: Control
 var profile: Node
 var failure := false
 var capture := false
-var video := false
+var recording := ""
 
 func _initialize() -> void:
 	create_timer(120.0, true, false, true).timeout.connect(func(): quit(1))
@@ -52,7 +52,10 @@ func run() -> void:
 		quit(2)
 		return
 	capture = OS.get_cmdline_user_args().has("--capture") and DisplayServer.get_name() != "headless"
-	video = OS.get_cmdline_user_args().has("--video")
+	var arguments := OS.get_cmdline_user_args()
+	if arguments.has("--video"): recording = "exploration"
+	if arguments.has("--gaits"): recording = "gaits"
+	if arguments.has("--residents"): recording = "residents"
 	profile = root.get_node("GameState")
 	profile.reset_journey()
 	game = load("res://main.tscn").instantiate()
@@ -62,14 +65,21 @@ func run() -> void:
 	if not await stage_is("village"): quit(1); return
 	var field: Control = game.active
 	field.accepts_controls = false
-	await shot("regiao-01-rua")
-	if video:
-		await demo_walk(field)
+	if recording != "":
+		match recording:
+			"exploration": await demo_walk(field)
+			"gaits": await demo_gaits(field)
+			"residents": await demo_residents(field)
 		game.queue_free()
 		await process_frame
 		await profile.sound.drain()
 		quit(1 if failure else 0)
 		return
+	print("REGION_RENDERER ", RenderingServer.get_current_rendering_method())
+	await shot("aldeia-rework-rua")
+	for id in ["companion", "fish", "priest", "vendor", "worker", "mariner"]:
+		var actor: CharacterBody3D = field.residents[id].actor
+		check(actor.sculpted and actor.sprite.sprite_frames.get_frame_count("walk_3") == 12, "atlas direcional de " + id)
 	var npc: CharacterBody3D = field.residents["fish"].actor
 	var first_position := npc.position
 	var flame: OmniLight3D = field.world.fire[0]
@@ -108,7 +118,6 @@ func run() -> void:
 	check(ivo.position.distance_to(old_ivo) > 1.25 and ivo.position.distance_to(hero.position) < old_ivo.distance_to(hero.position), "Ivo encontra caminho independente")
 	field.toggle_map()
 	check(is_instance_valid(field.map_panel), "mapa abre")
-	await shot("regiao-02-mapa")
 	field.toggle_map()
 	for room in Route.ROOMS:
 		use(field, room)
@@ -116,7 +125,9 @@ func run() -> void:
 		field = game.active
 		field.accepts_controls = false
 		check(is_instance_valid(field.companion), "Ivo acompanha a troca de cena")
-		await shot("regiao-interior-" + room)
+		if room == "inn":
+			check(field.residents.host.actor.sculpted, "atlas direcional do estalajadeiro")
+			await shot("aldeia-rework-taverna")
 		if room == "smithy":
 			use(field, "tonic")
 			check(profile.regional_tonic and profile.tonic_bonus == 1, "item encontrado na forja")
@@ -128,7 +139,6 @@ func run() -> void:
 	use(field, "road")
 	if not await stage_is("pilgrim_road"): quit(1); return
 	field = game.active
-	await shot("regiao-03-estrada")
 	use(field, "forward")
 	if not await stage_is("hanged_woods"): quit(1); return
 	field = game.active
@@ -142,7 +152,7 @@ func run() -> void:
 	quit(1 if failure else 0)
 
 func demo_walk(field: Control) -> void:
-	await create_timer(0.75).timeout
+	await create_timer(3.5).timeout
 	var hero: CharacterBody3D = field.hero
 	var actor: CharacterBody3D = field.residents["companion"].actor
 	field.path = field.world.nav.path(field.ground(hero.position), field.ground(actor.position))
@@ -152,18 +162,62 @@ func demo_walk(field: Control) -> void:
 		await physics_frame
 	field.interact()
 	check(profile.companion_joined, "vídeo: Ivo recrutado caminhando")
-	await create_timer(1.10).timeout
-	for target in [Vector2(-4.40, 2.0), Vector2(-7.7, 0.38), Vector2(-8.38, -0.58)]:
+	await create_timer(3.6).timeout
+	for target in [Vector2(-4.40, 2.0), Vector2(-13.14, 2.5), Vector2(-10.15, 1.25), Vector2(-8.38, -0.58)]:
 		field.path = field.world.nav.path(field.ground(hero.position), target)
 		for i in 330:
 			if field.ground(hero.position).distance_to(target) < 0.32: break
 			await physics_frame
+		if target.x < -13.0:
+			await create_timer(3.4).timeout
+			check(hero.position.y < -0.5, "vídeo: desnível do cais")
+			await shot("aldeia-rework-cais")
 	await create_timer(0.55).timeout
 	field.interact()
 	if await stage_is("inn"):
 		field = game.active
+		await create_timer(2.4).timeout
 		field.path = field.world.nav.path(field.ground(field.hero.position), Vector2(1.5, -1.42))
-		await create_timer(2.1).timeout
-		field.toggle_map()
-		await create_timer(0.7).timeout
-	print("REGION_VIDEO_OK")
+		await create_timer(4.0).timeout
+		await shot("aldeia-rework-taverna")
+		await create_timer(7.0).timeout
+	if not failure: print("REGION_VIDEO_OK")
+
+func demo_gaits(field: Control) -> void:
+	field.accepts_controls = true
+	var hero: CharacterBody3D = field.hero
+	hero.position = Vector3(-1.9, 0, 5.6)
+	await create_timer(2.0).timeout
+	field.path = field.world.nav.path(field.ground(hero.position), Vector2(4.2, 4.75))
+	await create_timer(1.25).timeout
+	check(hero.gait == "walk" and hero.moving, "gravação: caminhada em uso")
+	await create_timer(2.35).timeout
+	field.path = field.world.nav.path(field.ground(hero.position), Vector2(-7.2, 4.22))
+	Input.action_press("run")
+	await create_timer(1.35).timeout
+	check(hero.gait == "run" and hero.moving, "gravação: corrida em uso")
+	await create_timer(1.38).timeout
+	Input.action_release("run")
+	await create_timer(2.5).timeout
+	if not failure: print("REGION_GAITS_OK")
+
+func demo_residents(field: Control) -> void:
+	field.hero.position = Vector3(6.10, 0, 6.32)
+	var actors := {}
+	for id in ["fish", "priest", "vendor", "worker", "mariner"]:
+		var actor: CharacterBody3D = field.residents[id].actor
+		actors[id] = {"actor": actor, "distance": actor.travelled}
+	var initial: Vector3 = field.hero.position
+	var door_seen := false
+	var chat_seen := false
+	for i in 44:
+		await create_timer(.56).timeout
+		door_seen = door_seen or field.residents.mariner.inside or field.residents.priest.inside
+		chat_seen = chat_seen or field.residents.vendor.chat > .05 or field.residents.worker.chat > .05
+	for id in actors:
+		var npc: Dictionary = actors[id]
+		check(npc.actor.travelled - npc.distance > .8, "atividade autônoma de " + id)
+	check(door_seen, "morador entrou em construção")
+	check(chat_seen, "conversa na banca do mercado")
+	check(field.hero.position.is_equal_approx(initial), "Rávio parado durante as rotinas")
+	if not failure: print("REGION_RESIDENTS_OK")

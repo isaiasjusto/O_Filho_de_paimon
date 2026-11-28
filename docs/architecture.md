@@ -1,5 +1,7 @@
 # Arquitetura técnica
 
+A demonstração da aldeia monta arquitetura, vegetação e mobiliário em `src/region/diorama/workshop.gd` com MultiMeshes agrupadas por geometria e material. O cenário calcula a altura da calçada, dos degraus e do tablado sobre o grafo de navegação 2D existente. Forward+ combina luz direcional, luminárias locais, sombras dinâmicas, oclusão ambiente, bloom e profundidade de campo. O modo de compatibilidade conserva luz direta, sombras e animações. Iluminação global dinâmica e importação de GLTF ficaram fora deste recorte.
+
 Godot 4 e GDScript. A cena `main.tscn` é o ponto de entrada. `src/main.gd` troca as cenas e coordena o escurecimento. `src/descent.gd` descreve as conexões, textos locais e formações. `GameState` valida e persiste checkpoints e configurações, registra os comandos de exploração e delega áudio a `soundscape.gd`.
 
 - `src/exploration.gd` movimenta o personagem no plano ilustrado. A câmera desloca o cenário e atores sob a interface. O limite poligonal, os obstáculos e os pontos de interação são definidos nas coordenadas da pintura.

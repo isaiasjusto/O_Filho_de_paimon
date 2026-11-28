@@ -1,5 +1,13 @@
 # Origem dos recursos
 
+Na demonstração da aldeia, as malhas da rua, do cais e da taverna são montadas em `src/region/diorama/`. O campanário, a varanda comercial e a placa da taverna são GLBs originais exportados por `tools/bake_aldeia_models.gd` e importados pelo Godot.
+
+`tools/bake_diorama_ravio.gd` produz os atlas originais `assets/art/aldeia_elenco_*.png` a partir de `src/region/diorama/ravio_rig.gd`. Há oito direções, seis quadros de repouso e 12 para cada ciclo de caminhada e corrida. Os quadros foram obtidos por renderização de poses com acabamento de pixels e paleta reduzida. Rávio, Ivo e cada morador da demonstração têm roupa, acessórios e silhuetas próprias.
+
+Os materiais `aldeia_material_limestone.png`, `aldeia_material_oak.png` e `aldeia_material_terracotta.png` são recortes de uma prancha original feita pelo ImageGen integrado. O pedido foi:
+
+> Use case: stylized-concept. Game-ready original materials swatch sheet, exactly three full bleed equal horizontal panels stacked vertically, no gaps. Top third: close-up of weathered coastal grey warm limestone ashlar ash beige olive soft chipped blocks and narrow mortar, with small variation. Middle third: aged dark honey oak plank joinery fine grain and subtle knots. Bottom third: mottled red terracotta and burgundy overlapping medieval roof tiles. Orthographic front-facing flat PBR-style diffuse, hand-painted realistic storybook medieval textures with exceptionally legible small detail. Diffuse overcast lighting, no highlights or strong shadows, no objects, no labels, no text, no frame. Each strip is a texture to be cropped and mapped onto original dimensional geometry.
+
 As imagens anexadas ao briefing orientaram atmosfera, composição, proporções e leitura tática. As obras comerciais citadas e a imagem de referência assinada por @BLUEGEKKO serviram como referências. Nenhum arquivo dessas referências foi incorporado ao jogo.
 
 Os PNGs abaixo foram gerados para o projeto com a ferramenta integrada ImageGen. As descrições resumem os pedidos usados na geração. Nenhum pacote de sprites, fonte incorporada ou amostra sonora de terceiros foi adicionado. A tipografia usa fontes já instaladas no sistema via `SystemFont`.

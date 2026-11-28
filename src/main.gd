@@ -39,7 +39,8 @@ func _ready() -> void:
 	curtain.z_index = 50
 	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(curtain)
-	open_stage("title", true)
+	var demo := OS.get_cmdline_user_args().has("--aldeia-demo")
+	open_stage("village" if demo else "title", true)
 
 func open_stage(next: String, instant := false) -> void:
 	if changing or not SCENES.has(next):
@@ -53,6 +54,8 @@ func open_stage(next: String, instant := false) -> void:
 		active.queue_free()
 	var previous := stage
 	stage = next
+	if RenderingServer.get_current_rendering_method() == "forward_plus":
+		get_viewport().msaa_3d = Viewport.MSAA_2X if next in ["village", "inn"] else Viewport.MSAA_DISABLED
 	if next == "intro" and previous == "title": GameState.reset_journey()
 	if previous == "woods_trial" and next == "chapel_ruins": GameState.woods_cleared = true
 	active = SCENES[next].instantiate()

@@ -6,6 +6,8 @@ Prólogo jogável de um RPG tático isométrico em português brasileiro, desenv
 
 No Windows, abra `Jogar no Windows.cmd`. O atalho usa o Godot instalado via WinGet ou disponível no PATH. Também é possível abrir `project.godot` no Godot 4.7 e pressionar F6 na cena principal ou F5 no projeto.
 
+Para avaliar a rua, o cais e a Taverna da Maré, abra **Aldeia HD-2D.cmd**. O atalho começa na praça com Forward+ e mantém o progresso da demonstração apenas durante a sessão. Em hardware sem Vulkan, execute `godot --path . --rendering-method gl_compatibility -- --aldeia-demo` na pasta do projeto com o Godot disponível no PATH.
+
 O jogo salva as configurações e o início do último ambiente ou batalha alcançado. **Continuar** retoma esse ponto. **Novo Jogo** começa pela introdução.
 
 **Assistir abertura** reproduz a montagem de 80 segundos. Use **Pular** ou Esc para voltar ao menu.

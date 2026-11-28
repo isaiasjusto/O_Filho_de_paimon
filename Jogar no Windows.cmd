@@ -20,7 +20,7 @@ exit /b 1
 
 :launch
 if not exist ".godot\imported" (
-  start "" /wait "%PAIMON_GODOT%" --headless --path "%CD%" --editor --import
+  start "" /wait "%PAIMON_GODOT%" --headless --path "%CD%" --editor --import --quit
   if errorlevel 1 exit /b 1
 )
 start "" "%PAIMON_GODOT%" --path "%CD%" %*

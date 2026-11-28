@@ -1,0 +1,544 @@
+extends RefCounted
+
+const Library := preload("res://src/region/diorama/mesh_batch.gd")
+const CLOTH := preload("res://assets/aldeia_cloth.gdshader")
+const PLASTER := preload("res://assets/aldeia_plaster.gdshader")
+var host: Node3D
+var b
+var m := {}
+var lit_panes: Array[StandardMaterial3D] = []
+var birds: Array[Node3D] = []
+
+func _init(world: Node3D) -> void:
+	host = world
+	b = Library.new(host)
+	m.mortar = surface("726761", "stone", 1.40, 0.91)
+	m.stone = surface("d0c3ae", "limestone", 0.83, 0.88)
+	m.sill = surface("a2a39a", "limestone", 0.85, 0.82)
+	m.wood = surface("b79876", "oak", 0.83, 0.78)
+	m.edge = surface("8d725d", "oak", 0.92, 0.83)
+	m.plank = surface("d2ac87", "oak", 0.94, 0.77)
+	m.floorboard = surface("a59b88", "oak", .97, .82)
+	m.shutter = surface("506253", "wood", 0.88, 0.79)
+	m.plaster = [plaster("bb9a73"), plaster("ae8c6c"), plaster("a2a39c")]
+	m.roof = [surface("e5b998", "terracotta", 0.90, 0.82), surface("597883", "limestone", 0.80, 0.71), surface("5b687b", "limestone", 0.76, 0.73)]
+	m.iron = surface("415157", "", 1.0, 0.50)
+	m.brass = surface("a86e3a", "", 1.0, 0.43)
+	m.cloth = surface("783c47", "rug", 1.1)
+	m.fire = surface("e99546")
+	m.fire.emission_enabled = true
+	m.fire.emission = Color("ffa955")
+	m.fire.emission_energy_multiplier = 2.2
+	m.greens = [surface("637642"), surface("546b3c"), surface("859457"), surface("3d5b42")]
+	for leaf in m.greens: leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.blossoms = [surface("bc736c"), surface("d6b481"), surface("a4829e")]
+
+func plaster(tint: String) -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = PLASTER
+	result.set_shader_parameter("base", Color(tint))
+	return result
+
+func surface(tint: String, texture := "", tiling := 1.0, roughness := 0.85) -> StandardMaterial3D:
+	var map: Texture2D = null
+	if texture == "stone": map = preload("res://assets/art/stone.png")
+	elif not texture.is_empty(): map = host.optional_texture(texture)
+	if texture in ["limestone", "oak", "terracotta"]:
+		map = load("res://assets/art/aldeia_material_%s.png" % texture)
+	var mat: StandardMaterial3D = host.material(Color(tint), map, tiling)
+	mat.roughness = roughness
+	mat.vertex_color_use_as_albedo = true
+	return mat
+
+func masonry(origin: Vector3, span: float, rows: int, height: float, depth: float) -> void:
+	for row in rows:
+		var count := maxi(1, roundi(span / 0.43))
+		var spacing := span / count
+		var x := -span * 0.5
+		for i in range(count + 1):
+			var width := (spacing * 0.5 if (i == 0 or i == count) and row % 2 else spacing)
+			if x + width > span * 0.5 + 0.001: break
+			b.block(origin + Vector3(x + width * 0.5, row * height, b.random.randf_range(-0.018, 0.022)), Vector3(maxf(0.06, width - 0.025), height - 0.018, depth), m.stone)
+			x += width
+
+func trim(a: Vector3, to: Vector3, width := 0.16, depth := 0.18) -> void:
+	b.beam(a, to, Vector2(width, depth), m.edge)
+
+func wall_section(pos: Vector3, size: Vector3, kind: int) -> void:
+	if size.x < 0.02 or size.y < 0.02: return
+	b.block(pos, size, m.plaster[kind], Vector3.ZERO, 0.055)
+	if kind != 2 or size.x < 0.16: return
+	var columns := maxi(1, roundi(size.x / 0.38))
+	var rows := maxi(1, roundi(size.y / 0.235))
+	var unit := size.x / columns
+	for row in rows:
+		var shift := -unit * .48 if row % 2 else 0.0
+		for col in columns + int(row % 2):
+			var left := maxf(0.0, col * unit + shift)
+			var right := minf((col + 1) * unit + shift, size.x)
+			var gap := sin(row * 6.7 + col * 5.1) * 0.046
+			var stone := pos + Vector3((left + right - size.x) * .5, (row + .5) * size.y / rows - size.y * .5, size.z * .5 - .009 + gap * .35)
+			b.block(stone, Vector3(right - left - .013, size.y / rows - .012, .071), m.stone, Vector3(0, 0, gap * .28), .17)
+
+func module(key: String, at: Vector3, scale := Vector3.ONE) -> void:
+	var asset := load("res://assets/art/aldeia_models/%s.glb" % key) as PackedScene
+	var node := asset.instantiate() as Node3D
+	host.add_child(node)
+	node.position = at
+	node.scale = scale
+
+func jardiniere(at: Vector3, scale := 1.0, seed := 0) -> void:
+	for tier in 4:
+		var profile := [0.52, 0.45, 0.58, 0.65]
+		b.add("cylinder", at + Vector3.UP * (.055 + tier * .105) * scale, Vector3(profile[tier], .111, profile[tier]) * scale, m.sill if tier % 3 == 0 else m.roof[0])
+	foliage(at + Vector3.UP * (.39 * scale), scale * .74, seed)
+
+func frontage(origin: Vector3, width: float, depth: float, height: float, kind: int) -> void:
+	var front := origin + Vector3(0, 0, depth * .5)
+	match kind:
+		0:
+			module("tavern_sign", front + Vector3(-width * .39, 2.05, .15))
+			var gable := front + Vector3(.47, height + .49, .10)
+			pane(gable, .54, .55, .069, Color("dca662"))
+			for x in [-1.68, 1.63]:
+				jardiniere(front + Vector3(x, .025, .50), .92, roundi(x) + 4)
+		1:
+			module("merchant_gallery", front + Vector3(.12, 2.19, .06), Vector3(1.04, 1.0, 1.0))
+			for x in [-1.02, 0.96]:
+				pane(front + Vector3(x, 2.68, .065), .60, .64, .075, Color("bba989"))
+				jardiniere(front + Vector3(x * 1.24, 2.31, .47), .65, roundi(x) + 2)
+			awning(front + Vector3(.32, 1.77, .64), 2.7, 1.08, Color("63766c"), 6)
+			for x in [-1.9, 1.86]:
+				trim(front + Vector3(x, .05, .89), front + Vector3(x, 1.87, .89), .11, .11)
+			b.block(front + Vector3(-width*.40, 1.48, .38), Vector3(.35,.34,.078), m.iron)
+			b.add("cylinder", front + Vector3(-width*.40, 1.49, .43), Vector3(.18,.045,.18), m.brass, Vector3(PI*.5,0,0))
+		2:
+			module("chapel_tower", origin + Vector3(width * .20, height * .68, -depth * .21), Vector3(1.33, 1.26, 1.33))
+			for side in [-1.0, 1.0]:
+				var x: float = side * (width * .5 - .14)
+				for stage_index in 11:
+					var y := .20 + stage_index * .204
+					var depth_at := .57 - stage_index * .024
+					b.block(front + Vector3(x, y, .19), Vector3(.48,.196,depth_at), m.stone)
+				b.block(front + Vector3(x, 2.52, .18), Vector3(.57,.16,.49), m.sill)
+				b.add("seed", front + Vector3(x,2.71,.18), Vector3(.32,.29,.30), m.sill)
+			b.block(front + Vector3(0,.11,.51), Vector3(2.11,.20,.39), m.sill)
+			b.block(front + Vector3(0,.045,.83), Vector3(2.28,.085,.33), m.stone)
+
+func pane(center: Vector3, width: float, height: float, depth := 0.070, hue := Color("fbc98d")) -> void:
+	var material := surface(hue.to_html(false), "", 1.0, 0.35)
+	material.emission_enabled = true
+	material.emission = hue
+	material.emission_energy_multiplier = 0.64
+	lit_panes.append(material)
+	b.block(center, Vector3(width, height, depth), material)
+	for x in [-1.0, 1.0]:
+		b.block(center + Vector3(x * (width * 0.5 + 0.011), 0, 0.035), Vector3(0.092, height + 0.15, 0.19), m.wood)
+	for y in [-1.0, 1.0]:
+		b.block(center + Vector3(0, y * (height * 0.5 + 0.012), 0.041), Vector3(width + 0.13, 0.104, 0.19), m.wood)
+	b.block(center + Vector3(0, 0, 0.081), Vector3(0.055, height, 0.09), m.edge)
+	b.block(center + Vector3(0, height * 0.03, 0.081), Vector3(width, 0.054, 0.09), m.edge)
+	b.block(center + Vector3(0, -height * 0.5 - 0.10, 0.12), Vector3(width + 0.24, 0.15, 0.33), m.sill)
+
+func arched(origin: Vector3, radius: float, spring: float, thickness: float, stained: bool) -> void:
+	var stone: Material = m.sill
+	for side in [-1.0, 1.0]:
+		for i in maxi(1, ceili(spring / 0.24)):
+			var size := spring / maxi(1, ceili(spring / 0.24))
+			b.block(origin + Vector3(side * (radius + thickness * 0.42), (i + 0.5) * size, 0.015), Vector3(thickness, size - 0.024, 0.27), stone)
+	for i in 11:
+		var angle := (i + 0.5) * PI / 11.0
+		var extra := 1.24 if i == 5 else 1.0
+		var r := radius + thickness * 0.47
+		var y := spring + sin(angle) * r * 1.16
+		b.block(origin + Vector3(cos(angle) * r, y, 0.027), Vector3(thickness * extra, r * PI / 11.0 + 0.005, 0.27), stone, Vector3(0, 0, angle))
+	if stained:
+		for i in 5:
+			var x := (i - 2) * radius * 0.37
+			var max_y := spring + sqrt(maxf(0.0, radius * radius - x * x)) * 0.94
+			pane(origin + Vector3(x, max_y * 0.49, -0.085), radius * 0.32, max_y * 0.98, 0.06, [Color("ef9b5f"), Color("e8c98a"), Color("a1c0a8")][i % 3])
+
+func shell(point: Vector2, width: float, depth: float, height: float, kind: int, door_id := "") -> void:
+	var origin := Vector3(point.x, 0, point.y)
+	var front := origin + Vector3(0, 0, depth * 0.5)
+	var structural_height := height - 0.48
+	var thickness := 0.22
+	var entry_width := width * 0.24
+	var entrance := 1.40 if kind != 2 else 1.88
+	var ledge := 0.41
+	host.block(origin + Vector3.UP * height * 0.5, Vector3(width, height, depth))
+	for sign_x in [-1.0, 1.0]:
+		b.block(origin + Vector3(sign_x * (width * 0.5 - 0.08), height * 0.5, 0), Vector3(0.18, height, depth), m.plaster[kind], Vector3.ZERO, 0.0)
+		for along in [-0.43, -0.06, 0.36]:
+			var column := origin + Vector3(sign_x * (width * 0.5 + 0.025), 0.25, depth * along)
+			trim(column, column + Vector3.UP * (height - 0.18), 0.15, 0.16)
+		for row in 2:
+			for i in roundi(depth / 0.43):
+				b.block(origin + Vector3(sign_x * (width * 0.5), 0.11 + row * 0.18, -depth * 0.5 + (i + 0.60) * 0.42), Vector3(0.27, 0.169, 0.402), m.stone)
+	b.block(origin + Vector3(0, height * 0.5, -depth * 0.5), Vector3(width, height, 0.22), m.plaster[kind])
+	# Leave actual openings at street level between piers; panes and doors sit behind the frame.
+	var opening := maxf(0.50, width * 0.18)
+	for side in [-1.0, 1.0]:
+		var start := entry_width * 0.5
+		var length := width * 0.5 - start
+		var win := front + Vector3(side * (start + length * 0.54), 1.33, 0)
+		var window_y := 0.93 if kind != 2 else 1.46
+		win.y = window_y
+		var frame_h := 0.72 if kind != 2 else 1.20
+		var bounds := [start, absf(win.x - front.x) - opening * 0.5, absf(win.x - front.x) + opening * 0.5, width * 0.5]
+		for pair in [Vector2(bounds[0], bounds[1]), Vector2(bounds[2], bounds[3])]:
+			wall_section(front + Vector3(side * (pair.x + pair.y) * 0.5, (height + ledge) * 0.5, 0), Vector3(pair.y - pair.x, height - ledge, thickness), kind)
+		var under := window_y - frame_h * 0.5
+		var above := window_y + frame_h * 0.5
+		wall_section(Vector3(win.x, (under + ledge) * 0.5, front.z), Vector3(opening, under - ledge, thickness), kind)
+		wall_section(Vector3(win.x, (height + above) * 0.5, front.z), Vector3(opening, height - above, thickness), kind)
+		pane(win - Vector3(0, 0, 0.035), opening, frame_h)
+		if kind != 2 and not door_id.is_empty():
+			for leaf in [-1.0, 1.0]:
+				var shutter := win + Vector3(leaf * (opening * 0.5 + 0.095), 0, 0.17)
+				b.block(shutter, Vector3(0.17, frame_h * 0.92, 0.07), m.shutter, Vector3(0, leaf * 0.18, 0))
+				for slat in 6:
+					b.block(shutter + Vector3(0, (slat - 2.5) * 0.087, 0.039), Vector3(0.15, 0.032, 0.045), m.shutter)
+		masonry(front + Vector3(side * (start + length * 0.5), 0.106, 0.035), length, 2, 0.19, 0.29)
+		var outer := front + Vector3(side * (width * 0.5 - 0.13), ledge, 0.115)
+		trim(outer, outer + Vector3.UP * structural_height, 0.19, 0.21)
+		if kind == 0:
+			trim(outer + Vector3(0, height * 0.52, 0), front + Vector3(side * entry_width * 0.55, height - 0.14, 0.13), 0.13)
+		for i in 3:
+			b.block(front + Vector3(side * (width * 0.5 + 0.025), 0.57 + i * 0.30, 0.112), Vector3(0.31, 0.16, 0.26), m.stone)
+	wall_section(front + Vector3(0, (height + entrance) * 0.5, 0), Vector3(entry_width, height - entrance, thickness), kind)
+	trim(front + Vector3(-width * 0.5, height - 0.13, 0.14), front + Vector3(width * 0.5, height - 0.13, 0.14), 0.22)
+	if kind == 0:
+		trim(front + Vector3(-width * 0.5, height * 0.63, 0.125), front + Vector3(width * 0.5, height * 0.63, 0.125), 0.13)
+	if kind == 2:
+		var rose := front + Vector3(0, 2.77, 0.16)
+		b.add("cylinder", rose, Vector3(0.72, 0.11, 0.72), m.iron, Vector3(PI * 0.5, 0, 0))
+		for spoke in 12:
+			var angle := spoke * TAU / 12.0
+			var radial := Vector3(cos(angle), sin(angle), 0)
+			b.block(rose + radial * 0.38, Vector3(0.12, 0.21, 0.15), m.sill, Vector3(0, 0, angle))
+			if spoke % 2 == 0:
+				b.add("seed", rose + radial * 0.19 + Vector3(0, 0, 0.072), Vector3(0.115, 0.115, 0.053), m.fire if spoke == 0 or spoke == 6 else m.shutter)
+		b.add("seed", rose + Vector3(0, 0, 0.094), Vector3(0.14, 0.14, 0.056), m.brass)
+	arched(front + Vector3(0, 0.07, 0.18), entry_width * 0.50, entrance - entry_width * 0.53, 0.19, false)
+	door(door_id, front + Vector3(0, 0, 0.15), entry_width * 0.93, entrance * 0.94)
+	roof(origin + Vector3.UP * height, width + 0.51, depth + 0.66, width * (0.38 if kind == 0 else 0.30), kind)
+	for n in 7:
+		var soot := origin + Vector3(width * 0.22, height + 0.91 + n * 0.151, -depth * 0.12)
+		masonry(soot, 0.55, 1, 0.135, 0.62)
+	b.block(origin + Vector3(width * 0.22, height + 2.04, -depth * 0.12), Vector3(0.69, 0.14, 0.71), m.sill)
+	if kind != 2: host.smoke(origin + Vector3(width * 0.22, height + 2.14, -depth * 0.12))
+	host.lantern(front + Vector3(width * 0.31, 1.44, 0.40), 0.69)
+	if not door_id.is_empty(): frontage(origin, width, depth, height, kind)
+
+func roof(base: Vector3, width: float, depth: float, rise: float, kind: int) -> void:
+	var half := width * 0.5
+	var slope := atan2(rise, half)
+	var cols := maxi(6, roundi(depth / 0.30))
+	var layers := maxi(7, roundi(half / 0.19))
+	var row := depth / cols
+	var pitch := half / layers
+	for sign_x in [-1.0, 1.0]:
+		b.block(base + Vector3(sign_x * half * 0.50, rise * 0.50, 0), Vector3(sqrt(half * half + rise * rise), 0.12, depth), m.edge, Vector3(0, 0, -sign_x * slope))
+		for i in layers:
+			var x := (i + 0.50) * pitch
+			for j in cols:
+				var z := -depth * 0.5 + (j + 0.5 + (0.12 if i % 2 else -0.12)) * row
+				var tile := base + Vector3(x * sign_x, rise * (1.0 - x / half) + 0.066, z)
+				var length := pitch / cos(slope) * (1.18 + sin(i * 3.71 + j * 2.21) * 0.065)
+				var rot := Vector3(0.0, 0.0, -sign_x * (slope - 0.09))
+				if kind == 0:
+					b.add("tile", tile, Vector3(length, 0.097, row * 0.99), m.roof[kind], rot, Color(1,1,1).darkened(b.random.randf_range(0, 0.20)))
+				else:
+					b.block(tile, Vector3(length, 0.073, row * 0.96), m.roof[kind], rot, 0.24)
+		for sign_z in [-1.0, 1.0]:
+			var z: float = sign_z * depth * 0.5
+			trim(base + Vector3(0, rise + 0.02, z), base + Vector3(half * sign_x, -0.04, z), 0.18, 0.20)
+	for j in cols:
+		b.block(base + Vector3(0, rise + 0.125, (j + 0.5) * row - depth * 0.5), Vector3(0.24, 0.13, row * 1.035), m.roof[kind])
+	# Closed triangular gables, made from ascending timber and plaster courses.
+	for i in 7:
+		var y := (i + 0.5) * rise / 7.0
+		var span := maxf(0.1, width * (1.0 - y / rise) - 0.13)
+		for z in [-1.0, 1.0]:
+			b.block(base + Vector3(0, y, z * (depth * 0.5 - 0.28)), Vector3(span, rise / 7.0 + 0.028, 0.17), m.plaster[kind], Vector3.ZERO, 0.034)
+	for sign_z in [-1.0, 1.0]:
+		var gable := base + Vector3(0, 0, sign_z * (depth * 0.5 - 0.17))
+		trim(gable - Vector3(half * 0.84, 0, 0), gable + Vector3(half * 0.84, 0, 0), 0.19)
+		trim(gable, gable + Vector3.UP * (rise - 0.16), 0.16)
+		trim(gable - Vector3(half * 0.55, 0, 0), gable + Vector3.UP * (rise * 0.50), 0.14)
+		trim(gable + Vector3(half * 0.55, 0, 0), gable + Vector3.UP * (rise * 0.50), 0.14)
+
+func door(id: String, point: Vector3, width: float, height: float) -> void:
+	var pivot := Node3D.new()
+	host.add_child(pivot)
+	pivot.position = point - Vector3(width * 0.5, 0, 0)
+	if not id.is_empty(): host.doors[id] = pivot
+	var detail := Library.new(pivot)
+	for i in 6:
+		detail.block(Vector3((i + 0.5) * width / 6, height * 0.5, 0.0), Vector3(width / 6 - 0.008, height, 0.095), m.wood)
+	for y in [height * 0.24, height * 0.74]:
+		detail.block(Vector3(width * 0.47, y, 0.07), Vector3(width * 0.87, 0.09, 0.033), m.iron)
+		for x in [0.10, 0.28, 0.71, 0.86]:
+			detail.add("seed", Vector3(x * width, y, 0.092), Vector3.ONE * 0.055, m.brass)
+	detail.add("seed", Vector3(width * 0.79, height * 0.45, 0.09), Vector3.ONE * 0.105, m.brass)
+	detail.flush()
+
+func skiff(at: Vector3) -> void:
+	var outline := [Vector2(0, -1.85), Vector2(0.48, -1.13), Vector2(0.62, -0.35), Vector2(0.60, 0.50), Vector2(0.42, 1.20), Vector2(0.22, 1.49)]
+	for side in [-1.0, 1.0]:
+		for i in range(outline.size() - 1):
+			var start: Vector2 = outline[i]
+			var end: Vector2 = outline[i + 1]
+			for lap in 3:
+				var flare := 0.71 + lap * 0.145
+				var height := 0.02 + lap * 0.12
+				var a := at + Vector3(side * start.x * flare, height + pow(absf(start.y) / 2.0, 3.0) * 0.24, start.y)
+				var finish := at + Vector3(side * end.x * flare, height + pow(absf(end.y) / 2.0, 3.0) * 0.24, end.y)
+				b.beam(a, finish, Vector2(0.08, 0.12), m.plank if lap == 2 else m.wood)
+	b.block(at + Vector3(0, 0.047, 0), Vector3(0.86, 0.105, 2.70), m.wood)
+	for z in [-0.82, 0.03, 0.87]:
+		b.block(at + Vector3(0, 0.23, z), Vector3(1.01 if z == 0.03 else 0.78, 0.082, 0.27), m.plank)
+	b.beam(at + Vector3(-0.22, 0.32, -0.99), at + Vector3(0.33, 0.30, 0.93), Vector2(0.04, 0.05), m.edge)
+	b.beam(at + Vector3(0, 0.39, -1.83), Vector3(-14.23, -0.03, 0.94), Vector2(0.026, 0.026), m.plank)
+
+func barrel(at: Vector3, size: float, warm := false) -> void:
+	var rings := [Vector2(0,0.31), Vector2(0.11,0.39), Vector2(0.38,0.45), Vector2(0.69,0.43), Vector2(0.84,0.34)]
+	for index in range(1, rings.size()):
+		var lower: Vector2 = rings[index - 1]
+		var upper: Vector2 = rings[index]
+		var high := (upper.x - lower.x) * size
+		b.add("cylinder", at + Vector3.UP * (lower.x + upper.x) * size * 0.5, Vector3((lower.y + upper.y) * size, high + 0.01, (lower.y + upper.y) * size), m.plank if warm else m.wood)
+	for y in [0.16, 0.63]:
+		b.add("cylinder", at + Vector3.UP * y * size, Vector3(0.88, 0.070, 0.88) * size, m.iron)
+	for i in 11:
+		var angle := i * TAU / 11.0
+		var vector := Vector3(sin(angle), 0, cos(angle))
+		b.block(at + vector * size * 0.407 + Vector3.UP * size * 0.42, Vector3(0.038, 0.59, 0.027) * size, m.edge, Vector3(0, angle, 0), 0.0)
+
+func crate(at: Vector3, size: float) -> void:
+	b.block(at + Vector3.UP * size * 0.34, Vector3(1.0, 0.69, 0.80) * size, m.wood)
+	for z in [-0.41, 0.41]:
+		for x in [-0.44, 0.44]:
+			b.block(at + Vector3(x, 0.35, z) * size, Vector3(0.093, 0.70, 0.06) * size, m.plank)
+		b.beam(at + Vector3(-0.42, 0.09, z) * size, at + Vector3(0.42, 0.62, z) * size, Vector2(0.072, 0.081) * size, m.plank)
+
+func foliage(at: Vector3, scale: float, seed: int) -> void:
+	for i in 38:
+		var angle := i * 2.39996 + seed
+		var r := sqrt((i + 0.5) / 38.0) * 0.48
+		var point := at + Vector3(cos(angle) * r, 0.08 + (i % 4) * 0.072, sin(angle) * r) * scale
+		b.add("leaf", point, Vector3(0.23, 0.28, 0.40) * scale, m.greens[(seed + i) % m.greens.size()], Vector3(angle * 0.39, angle, 0.20))
+		if i % 7 == 0:
+			b.add("seed", point + Vector3.UP * scale * 0.11, Vector3(0.09, 0.08, 0.11) * scale, m.blossoms[(seed+i)%3])
+
+func tree(at: Vector3, height: float, seed: int) -> void:
+	var stem := Node3D.new()
+	host.add_child(stem)
+	stem.position = at
+	var crown := Library.new(stem)
+	var neck := at + Vector3(0.19, height * 0.59, 0.10)
+	b.beam(at + Vector3(0.01, -0.07, 0), at.lerp(neck, .62), Vector2(0.34, 0.36), m.edge)
+	b.beam(at.lerp(neck, .57), neck, Vector2(0.26, 0.27), m.edge)
+	for root_index in 6:
+		var azimuth := root_index * TAU / 6.0 + seed
+		var root_tip := at + Vector3(cos(azimuth)*.32, .019, sin(azimuth)*.32)
+		b.beam(at + Vector3.UP*.22, root_tip, Vector2(.10,.11), m.wood)
+	for i in 8:
+		var angle := i * 2.39996 + seed
+		var radius := 0.46 + (i % 4) * 0.24
+		var spread := Vector3(cos(angle) * radius, 0.35 + i * 0.10, sin(angle) * radius)
+		b.beam(neck - Vector3.UP * (i % 4) * 0.18, neck + spread, Vector2(0.13, 0.15), m.edge)
+		for leaf in 114:
+			var path := leaf * 2.39996
+			var r := sqrt((leaf + 0.5) / 114.0) * .73
+			var point := neck - at + spread + Vector3(cos(path) * r, (leaf % 9) * 0.076 - 0.21, sin(path) * r)
+			crown.add("leaf", point, Vector3(0.27, 0.42, 0.36), m.greens[(seed + i + leaf) % 4], Vector3(path * 0.47, path, angle))
+	crown.flush()
+	host.wind.append(stem)
+	host.block(at + Vector3.UP * 0.6, Vector3(0.65, 1.2, 0.65))
+
+func add_gulls() -> void:
+	var feathers := surface("d4d6cc")
+	for i in 3:
+		var body := Node3D.new()
+		host.add_child(body)
+		var hull := Library.new(body)
+		hull.add("seed", Vector3.ZERO, Vector3(.114,.083,.29), feathers)
+		hull.add("leaf", Vector3(0,0,-.13), Vector3(.13,.053,.19), feathers, Vector3(0,PI,0))
+		hull.flush()
+		for side in [-1.0, 1.0]:
+			var wing := Node3D.new()
+			body.add_child(wing)
+			var wing_mesh := Library.new(wing)
+			wing_mesh.add("leaf", Vector3(side*.15,0,0), Vector3(.16,.11,.35), feathers, Vector3(0,side*1.15,0))
+			wing_mesh.add("leaf", Vector3(side*.27,0,-.063), Vector3(.14,.06,.31), m.iron, Vector3(0,side*2.00,0))
+			wing_mesh.flush()
+		birds.append(body)
+
+func well(at: Vector3) -> void:
+	for row in 3:
+		for i in 15:
+			var angle := (i + row * 0.5) * TAU / 15.0
+			var outline := Vector3(sin(angle), 0, cos(angle))
+			b.block(at + outline * 0.70 + Vector3.UP * (0.10 + row * 0.21), Vector3(0.28, 0.19, 0.23), m.stone, Vector3(0, angle, 0))
+	for i in 14:
+		var angle := i * TAU / 14.0
+		b.block(at + Vector3(sin(angle) * 0.71, 0.65, cos(angle) * 0.71), Vector3(0.33, 0.14, 0.28), m.sill, Vector3(0, angle, 0))
+	var fill := surface("2a4f52", "", 1.0, 0.26)
+	b.add("cylinder", at + Vector3.UP * 0.30, Vector3(1.18, 0.035, 1.18), fill)
+	for x in [-0.72, 0.72]:
+		trim(at + Vector3(x, 0.32, 0), at + Vector3(x + x * 0.10, 2.02, 0), 0.18, 0.20)
+		trim(at + Vector3(x, 1.50, 0), at + Vector3(x * 0.58, 1.97, 0), 0.105, 0.12)
+	trim(at + Vector3(-0.85, 2.02, 0), at + Vector3(0.85, 2.02, 0), 0.17, 0.23)
+	b.add("cylinder", at + Vector3(0, 1.84, 0), Vector3(0.32, 0.11, 0.32), m.iron, Vector3(PI * 0.5, 0, 0))
+	trim(at + Vector3(0, 1.84, 0.14), at + Vector3(0, 1.01, 0.14), 0.028, 0.028)
+	b.add("cylinder", at + Vector3(0, 0.92, 0.14), Vector3(0.27, 0.22, 0.27), m.wood)
+	host.block(at + Vector3.UP * 0.45, Vector3(1.45, 0.9, 1.45))
+
+func awning(at: Vector3, width: float, depth: float, tint: Color, seed := 0.0) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = CLOTH
+	material.set_shader_parameter("color", tint)
+	material.set_shader_parameter("seed", seed)
+	var fabric := PlaneMesh.new()
+	fabric.size = Vector2(width, depth)
+	fabric.subdivide_width = 12
+	fabric.subdivide_depth = 8
+	host.mesh_at(fabric, at, material).rotation.x = -0.18
+
+func stall(at: Vector3, style: int) -> void:
+	for x in [-0.96, 0.96]:
+		for z in [-0.40, 0.40]:
+			trim(at + Vector3(x, 0.04, z), at + Vector3(x, 1.93 - z * 0.20, z), 0.13, 0.13)
+	for i in 6:
+		b.block(at + Vector3(0, 0.82, (i - 2.5) * 0.16), Vector3(2.17, 0.104, 0.151), m.plank)
+	awning(at + Vector3(0, 1.97, 0.12), 2.41, 1.51, Color("ac7557") if style else Color("6f484d"), style)
+	for i in 9:
+		var item := at + Vector3((i % 5 - 2.0) * 0.27, 0.93, (i / 5 - 0.55) * 0.31)
+		b.add("seed", item, Vector3(0.17, 0.095, 0.28), m.greens[(style + i) % 4] if style else m.iron, Vector3(0, i * 0.49, 0))
+	crate(at + Vector3(0.92, 0, 0.66), 0.49)
+	host.block(at + Vector3.UP * 0.48, Vector3(2.20, 0.96, 0.80))
+
+func table(at: Vector3) -> void:
+	var radius := 0.61
+	b.add("cylinder", at + Vector3.UP * 0.81, Vector3(radius * 2, 0.116, radius * 2), m.wood)
+	for i in 5:
+		var x := (i - 2) * 0.20
+		var span := sqrt(radius * radius - x * x) * 1.90
+		b.block(at + Vector3(x, 0.882, 0), Vector3(0.193, 0.025, span), m.plank)
+	for x in [-0.31, 0.31]:
+		for z in [-0.33, 0.33]:
+			trim(at + Vector3(x * 1.29, 0.03, z * 1.14), at + Vector3(x, 0.79, z), 0.091, 0.093)
+	for i in 3:
+		var x := (i - 1) * 0.23
+		b.add("cylinder", at + Vector3(x, 0.913, 0.15), Vector3(0.19, 0.029, 0.19), m.sill)
+	b.add("cylinder", at + Vector3(-0.23, 0.967, -0.15), Vector3(0.11, 0.14, 0.11), m.brass)
+	b.add("cylinder", at + Vector3(0.15, 0.948, -0.15), Vector3(0.07, 0.10, 0.07), m.sill)
+	b.add("seed", at + Vector3(0.15, 1.03, -0.15), Vector3(0.047, 0.089, 0.047), m.fire)
+	host.lantern(at + Vector3(0.15, 1.03, -0.15), 0.33)
+	host.block(at + Vector3.UP * 0.40, Vector3(1.05, 0.80, 1.03))
+	chair(at + Vector3(0.84, 0, -0.18), 1.0)
+	chair(at + Vector3(-0.78, 0, 0.24), -1.0)
+
+func chair(at: Vector3, side: float) -> void:
+	b.block(at + Vector3.UP * 0.40, Vector3(0.37, 0.075, 0.43), m.plank)
+	for x in [-0.15, 0.15]:
+		for z in [-0.17, 0.17]:
+			var is_back: bool = x * side > 0.0
+			trim(at + Vector3(x * 1.09, 0.03, z * 1.14), at + Vector3(x, 0.80 if is_back else 0.42, z), 0.060, 0.067)
+	for y in [0.57, 0.73]:
+		b.block(at + Vector3(side * 0.16, y, 0), Vector3(0.058, 0.066, 0.37), m.plank)
+
+func tavern() -> void:
+	var extent: Rect2 = host.nav.bounds
+	host.floor_area(extent, "wood")
+	for j in 24:
+		for i in 5:
+			var width: float = 2.27 if i > 0 and i < 4 else 2.07
+			var shift := 0.18 if j % 2 else -0.18
+			b.block(Vector3(-4.51 + i * 2.26 + shift, 0.004, -4.06 + j * 0.345), Vector3(width - 0.013, 0.040, 0.324), m.floorboard, Vector3.ZERO, 0.16)
+	for i in 27:
+		for row in 4:
+			b.block(Vector3(-5.60 + i * 0.43, 0.105 + row * 0.17, -4.14), Vector3(0.412, 0.161, 0.25), m.stone)
+	for x in [-5.62, -2.85, 0.0, 2.85, 5.62]:
+		trim(Vector3(x, 0.12, -4.05), Vector3(x, 2.8, -4.05), 0.21, 0.24)
+		trim(Vector3(x, 2.15, -4.04), Vector3(clampf(x + 0.53, -5.65, 5.65), 2.78, -3.37), 0.17, 0.17)
+	for x in [-4.34, 1.44, 4.19]:
+		var z := -4.13
+		wall_section(Vector3(x, 1.49, z), Vector3(2.47, 2.63, 0.20), 0)
+		pane(Vector3(x, 1.98, z + 0.144), 0.91, 1.05)
+		host.lantern(Vector3(x - 0.48, 1.53, z + 0.47), 1.08)
+	wall_section(Vector3(-1.44, 1.48, -4.19), Vector3(3.10, 2.67, 0.22), 1)
+	for i in 4:
+		b.block(Vector3(-3.26 + i * 0.23, 1.94, -3.93), Vector3(0.087, 0.93, 0.13), m.wood)
+	trim(Vector3(-5.65, 2.77, -3.96), Vector3(5.65, 2.77, -3.96), 0.27, 0.30)
+	for side in [-1.0, 1.0]:
+		for i in 14:
+			b.block(Vector3(side * 5.64, 0.47, -3.90 + i * 0.55), Vector3(0.22, 0.93 if side < 0 else 0.70, 0.54), m.plaster[0])
+		b.block(Vector3(side * 5.65, 0.95 if side < 0 else 0.73, -0.45), Vector3(0.33, 0.17, 7.62), m.wood)
+	b.block(Vector3(0, 0.030, 2.05), Vector3(1.72, 0.022, 3.55), m.cloth)
+	for pos in [Vector3(-2.98, 0, -0.75), Vector3(-3.43, 0, 1.59), Vector3(3.62, 0, 2.00)]:
+		table(pos)
+	# Paneled bar with base rails, shelf contents and projecting counter cornice.
+	for i in 14:
+		b.block(Vector3(0.80 + i * 0.29, 0.54, -2.51), Vector3(0.267, 0.94, 0.58), m.wood)
+	for y in [0.13, 0.87]:
+		b.block(Vector3(2.69, y, -2.183), Vector3(4.24, 0.099, 0.095), m.edge)
+	b.block(Vector3(2.68, 1.07, -2.51), Vector3(4.26, 0.15, 0.83), m.plank)
+	host.block(Vector3(2.69, 0.54, -2.51), Vector3(4.26, 1.09, 0.78))
+	for i in 10:
+		var at := Vector3(0.85 + i * 0.39, 1.15, -2.59)
+		b.add("cylinder", at + Vector3.UP * 0.08, Vector3(0.11, 0.17, 0.11), m.brass if i % 2 else m.iron)
+		b.add("cylinder", at + Vector3.UP * 0.19, Vector3(0.054, 0.070, 0.054), m.plank)
+	for section in [0.55, 4.93]:
+		b.block(Vector3(section, 1.23, -3.84), Vector3(1.04,2.36,.47), m.edge)
+		for j in 4:
+			var y := .54 + j * .47
+			b.block(Vector3(section, y, -3.55), Vector3(.95,.076,.49), m.plank)
+			for i in 4:
+				var at := Vector3(section + (i - 1.50)*.20, y + .15, -3.47 + sin(i * 6.3 + j) * .10)
+				b.add("seed", at, Vector3(.13,.25,.132), m.iron if (i+j) % 3 == 0 else m.brass)
+				b.add("cylinder", at + Vector3.UP*.113, Vector3(.071,.083,.071), m.sill)
+	for i in 3:
+		var x := -4.58 + i * .53
+		b.block(Vector3(x,1.66,-3.82), Vector3(.18,.42,.05), m.cloth, Vector3(0,0,.07*sin(i)))
+		b.block(Vector3(x,1.86,-3.79), Vector3(.045,.055,.065), m.brass)
+	barrel(Vector3(4.88, 0, -3.43), 0.97, true)
+	barrel(Vector3(4.40, 0, -3.58), 0.61)
+	crate(Vector3(-4.89, 0, -3.67), 0.81)
+	crate(Vector3(-4.83, 0.55, -3.65), 0.54)
+	b.block(Vector3(1.62, 1.174, -2.38), Vector3(0.34, 0.06, 0.25), m.cloth, Vector3(0, .24, 0))
+	b.block(Vector3(1.62, 1.195, -2.36), Vector3(0.31, 0.019, 0.218), m.sill, Vector3(0, .24, 0))
+	# Stone hearth with a real opening and interior glow.
+	var fireplace := Vector3(-1.35, 0, -3.94)
+	arched(fireplace, 0.47, 0.49, 0.18, false)
+	b.block(fireplace + Vector3(0, 0.14, 0.09), Vector3(1.12, 0.18, 0.81), m.sill)
+	masonry(fireplace + Vector3(0.0, 1.19, -0.02), 1.36, 4, 0.16, 0.35)
+	b.block(fireplace + Vector3(0, 1.31, 0.14), Vector3(1.53, 0.13, 0.56), m.plank)
+	for i in 3:
+		b.beam(fireplace + Vector3(-.32,.22,.20+i*.12), fireplace + Vector3(.27,.23,.24+i*.09), Vector2(.095,.10), m.edge)
+	for i in 4:
+		var embers := ShaderMaterial.new()
+		embers.shader = preload("res://assets/aldeia_flame.gdshader")
+		embers.set_shader_parameter("phase", float(i) * .69)
+		var tongue := QuadMesh.new()
+		tongue.size = Vector2(.28 + i % 2 * .09, .55 + i % 3 * .07)
+		var flame: MeshInstance3D = host.mesh_at(tongue, fireplace + Vector3((i - 1.5)*.12, .50, .25 + i % 2 * .06), embers)
+		flame.rotation.y = (i - 1.5) * .43
+		flame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	host.lantern(fireplace + Vector3(0, 0.49, 0.39), 2.1)
+
+func finish() -> void:
+	b.flush()
+
+func tick(clock: float) -> void:
+	for i in lit_panes.size():
+		lit_panes[i].emission_energy_multiplier = 0.59 + sin(clock * 1.4 + i * 1.9) * 0.13
+	for i in birds.size():
+		var ray := clock * .52 + .13 * i
+		var bird := birds[i]
+		bird.position = Vector3(-15.8 + cos(ray)*5.5 - i*.22, 4.25 + sin(ray * 2.5 + i) * .25 + i*.25, -4.1 + sin(ray)*7.9 + i*.60)
+		bird.rotation.y = atan2(-sin(ray)*5.5, cos(ray)*7.9)
+		bird.get_child(1).rotation.z = sin(clock*8.4+i)*.42
+		bird.get_child(2).rotation.z = -bird.get_child(1).rotation.z

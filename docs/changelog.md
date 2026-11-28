@@ -1,5 +1,18 @@
 # Registro de alterações
 
+## 27/11/2026 — Reconstrução artística da primeira rua
+
+- Campanário da capela, varanda comercial e placa da taverna importados como GLB. Telhas curvas, cantaria em fiadas e vasos foram modelados para empregar os novos materiais.
+- Rávio, Ivo, cinco moradores da rua e o estalajadeiro receberam atlas direcionais e trajes próprios. Os moradores percorrem rotas, conversam e alguns atravessam portas animadas.
+- A taverna ganhou estantes e uma lareira animada. Reflexos na água, gaivotas e uma nova composição de câmera entram no recorte da aldeia.
+
+## 27/11/2026 — Demonstração visual da aldeia
+
+- Reconstrução da rua e da Taverna da Maré com alvenaria, aberturas, telhados, móveis e vegetação modelados em 3D.
+- Cais acessível por degraus, água animada e barco de serviço amarrado. Janelas, tecidos, fumaça e rotinas dos moradores animam o bairro.
+- Novo atlas direcional de Rávio para caminhar, correr e parar, com iluminação e sombras na exploração.
+- Prévia isolada do progresso da campanha, com Forward+ opcional. Expansão artística aguarda avaliação.
+
 ## 27/11/2026 — Protótipo 0.1 inicial
 
 - Instalação do Godot 4.7 configurada.

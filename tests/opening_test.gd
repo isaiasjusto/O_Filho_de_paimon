@@ -95,13 +95,13 @@ func run() -> void:
 	if not await stage_is("village"): quit(1); return
 	var field: Control = game.active
 	var actor: CharacterBody3D = field.hero
-	expect(actor.sprite.sprite_frames.get_frame_count(&"walk_4") == 4, "quatro poses de caminhada")
-	expect(actor.sprite.sprite_frames.get_frame_count(&"run_0") == 4, "quatro poses de corrida posterior")
+	expect(actor.sprite.sprite_frames.get_frame_count(&"walk_4") == 12, "doze poses de caminhada")
+	expect(actor.sprite.sprite_frames.get_frame_count(&"run_0") == 12, "doze poses de corrida posterior")
 	Input.action_press("walk_up")
 	await create_timer(0.36).timeout
 	expect(actor.sprite.animation == &"walk_0", "caminhada para o fundo do cenário")
 	Input.action_press("run")
-	await create_timer(0.16).timeout
+	await create_timer(0.26).timeout
 	expect(actor.sprite.animation == &"run_0", "mudança para corrida")
 	await screenshot("movimento-corrida")
 	Input.action_release("walk_up")

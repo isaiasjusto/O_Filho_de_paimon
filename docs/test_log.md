@@ -1,5 +1,18 @@
 # Registro de testes
 
+## 27/11/2026 — Reconstrução artística, branch `art-rework-hd2d`
+
+- A exploração regional passou em Forward+ (Vulkan) e Compatibility (OpenGL) no Godot 4.7.2 com a RTX 5060. Os testes de abertura, caminhada, inicialização e conclusão do prólogo passaram.
+- As gravações locais em `build/art-review/` foram renderizadas no Godot em 1280 × 720 a 24 fps. A exploração tem 931 quadros (38,8 s), a caminhada e corrida têm 298 (12,4 s) e a rotina dos moradores tem 650 (27,1 s). No teste de rotinas, os cinco moradores percorreram seus trajetos, houve conversa na banca e entrada por uma porta enquanto Rávio permaneceu parado.
+- [Rua](screenshots/aldeia-rework-rua.png), [taverna](screenshots/aldeia-rework-taverna.png) e [cais](screenshots/aldeia-rework-cais.png). A captação foi feita com percursos automatizados dentro do jogo. A avaliação artística continua pendente.
+
+## 27/11/2026 — Aldeia HD-2D
+
+- Godot 4.7.2 no Windows, GeForce RTX 5060. Exploração e transições regionais passaram em Forward+ (Vulkan) e Compatibility (OpenGL), ambas com `REGION_OK`.
+- Abertura e caminhada, inicialização e percurso do prólogo passaram com `OPENING_AND_WALK_OK`, `SMOKE_OK` e `PROLOGUE_OK`.
+- A [gravação](screenshots/aldeia-hd2d-exploracao.avi) registra 437 quadros em 1280 × 720 a 24 fps. Mostra o recrutamento de Ivo, o desnível do cais e a entrada na taverna. [Praça](screenshots/aldeia-hd2d-rua.png), [cais](screenshots/aldeia-hd2d-cais.png) e [taverna](screenshots/aldeia-hd2d-taverna.png).
+- A aprovação artística segue pendente. A avaliação gráfica ocorreu em uma GPU. A versão de compatibilidade conserva o percurso e a geometria e simplifica o pós-processamento.
+
 ## 27/11/2026
 - Inicialização headless da cena principal: aprovado.
 - Script de smoke test: aprovado (`SMOKE_OK`).

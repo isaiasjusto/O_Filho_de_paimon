@@ -26,6 +26,7 @@ var spoken_to := ""
 var now := 0.0
 var transition := false
 var accepts_controls := true
+var social_cooldown := 2.0
 
 func _ready() -> void:
 	super()
@@ -41,40 +42,53 @@ func _ready() -> void:
 	ears.make_current()
 	for npc in world.residents:
 		if npc.id == "companion" and GameState.companion_joined: continue
-		var body := spawn(npc.point, npc.skin)
-		residents[npc.id] = {"actor": body, "brain": Walker.new(body, npc.stops), "info": npc}
+		var body := spawn(npc.point, npc.skin, npc.get("style", "ivo"))
+		residents[npc.id] = {"actor": body, "brain": Walker.new(body, npc.stops), "info": npc, "inside": false, "door_delay": 0.0, "chat": 0.0}
 	if GameState.companion_joined: add_companion(world.arrival + Vector2(1.35, 0.85))
 	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 10.3 if stage in Route.ROOMS else 13.6
+	camera.size = 9.35 if stage == "inn" else 12.8 if stage == "village" else 10.3 if stage in Route.ROOMS else 13.6
 	camera.far = 90.0
 	camera.current = true
 	add_child(camera)
+	if world.diorama and RenderingServer.get_current_rendering_method() == "forward_plus":
+		var optics := CameraAttributesPractical.new()
+		optics.dof_blur_near_enabled = true
+		optics.dof_blur_near_distance = 12.0
+		optics.dof_blur_near_transition = 3.5
+		optics.dof_blur_far_enabled = true
+		optics.dof_blur_far_distance = 26.5
+		optics.dof_blur_far_transition = 7.5
+		optics.dof_blur_amount = 0.047
+		camera.attributes = optics
 	camera_focus = focus()
 	update_camera(1.0)
 	ambience()
 	var haze := atmosphere(0)
-	haze.material.set_shader_parameter("intensity", GameState.settings.effects / 170.0)
+	haze.material.set_shader_parameter("intensity", GameState.settings.effects / (340.0 if world.diorama else 170.0))
 	var grade := shade(Color.WHITE)
 	var filter := ShaderMaterial.new()
 	filter.shader = preload("res://assets/region_grade.gdshader")
 	filter.set_shader_parameter("strength", GameState.settings.effects / 100.0)
 	filter.set_shader_parameter("room", stage in Route.ROOMS)
+	filter.set_shader_parameter("diorama", world.diorama)
 	grade.material = filter
 	build_hud()
 	if previous_stage == "woods_trial":
 		say("Ivo — O caminho para a capela está livre. Vamos sair daqui antes que o bosque desperte de novo.")
 
-func spawn(at: Vector2, variant := -1) -> CharacterBody3D:
+func spawn(at: Vector2, variant := -1, role := "ravio") -> CharacterBody3D:
 	var body := Person.new()
+	body.diorama = world.diorama
 	body.style_id = variant
+	body.sprite_role = role
 	body.step_key = "step_stone" if stage in Route.ROOMS or Route.map_index(stage) >= 3 else "step_lane"
 	world.add_child(body)
-	body.position = flat(at)
+	body.position = on_floor(at)
 	return body
 
 func add_companion(at: Vector2) -> void:
-	companion = spawn(at, 0)
+	companion = spawn(at, 0, "ivo")
 	follower = Walker.new(companion, PackedVector2Array(), true)
 
 func ambience() -> void:
@@ -108,13 +122,13 @@ func build_hud() -> void:
 			markers[entry.id] = marker
 
 func focus() -> Vector3:
-	if stage in Route.ROOMS: return hero.position * 0.14 + Vector3(0, 0.5, -0.35)
-	if stage == "village": return hero.position + Vector3(-0.65, 0.98, -3.0)
+	if stage in Route.ROOMS: return hero.position * 0.14 + Vector3(0, 0.83, -0.44)
+	if stage == "village": return hero.position + Vector3(-1.40, 2.67, -3.36)
 	return hero.position + Vector3(0, 0.65, -1.10)
 
 func update_camera(weight: float) -> void:
 	camera_focus = camera_focus.lerp(focus(), weight)
-	camera.look_at_from_position(camera_focus + (Vector3(5.7, 10, 15.5) if stage == "village" else Vector3(5.6, 12, 13.0)), camera_focus)
+	camera.look_at_from_position(camera_focus + (Vector3(7.1, 8.8, 16.4) if stage == "village" else Vector3(5.6, 12, 13.0)), camera_focus)
 
 func _physics_process(delta: float) -> void:
 	if transition or get_parent().changing: return
@@ -132,16 +146,100 @@ func _physics_process(delta: float) -> void:
 	if hero.position.length_squared() < 10000 and desired.length_squared() > 0.1: direction = desired.normalized()
 	var sprint := accepts_controls and Input.is_action_pressed("run") and not map_open
 	hero.drive(desired, right, up, delta, sprint)
+	follow_floor(hero, delta)
 	for id in residents:
 		var npc: Dictionary = residents[id]
-		var pace: Vector2 = npc.brain.next_direction(delta, world.nav, Vector2.ZERO, spoken_to == id)
+		npc.door_delay = maxf(0.0, npc.door_delay - delta)
+		npc.chat = maxf(0.0, npc.chat - delta)
+		if npc.inside: continue
+		var near := hero.position.distance_to(npc.actor.position) < 1.34
+		var pause: bool = spoken_to == id or npc.chat > 0.0 or near
+		var pace: Vector2 = npc.brain.next_direction(delta, world.nav, Vector2.ZERO, pause)
+		if near and not pause_for_door(npc):
+			npc.actor.look_toward(hero.position - npc.actor.position, right, up)
 		npc.actor.drive(flat(pace), right, up, delta)
+		follow_floor(npc.actor, delta)
+		if not pause and npc.info.has("door") and npc.door_delay <= 0.0 and ground(npc.actor.position).distance_to(npc.info.threshold) < 0.45:
+			routine_door(npc)
 	if is_instance_valid(companion):
 		var follow_distance := companion.position.distance_to(hero.position)
 		var lead := ground(hero.position - direction * 1.84 + right * 0.35)
 		var pace: Vector2 = follower.next_direction(delta, world.nav, lead, spoken_to == "companion" and follow_distance < 2.6)
 		companion.drive(flat(pace), right, up, delta, follow_distance > 4.1 and sprint)
+		follow_floor(companion, delta)
 	update_camera(1.0 - exp(-5.0 * delta))
+	if world.diorama: social_tick(delta)
+
+func pause_for_door(npc: Dictionary) -> bool:
+	return npc.inside or npc.door_delay > 16.0
+
+func routine_door(npc: Dictionary) -> void:
+	var door: Node3D = world.doors.get(npc.info.door)
+	if not is_instance_valid(door): return
+	npc.inside = true
+	npc.door_delay = 22.0
+	var actor: CharacterBody3D = npc.actor
+	var outside := actor.position
+	var entry := outside + Vector3(0, 0, -0.61)
+	var open := create_tween()
+	open.tween_property(door, "rotation:y", -1.04, 0.28)
+	open.parallel().tween_method(door_walk.bind(actor, outside, entry), 0.0, 1.0, 0.43)
+	await open.finished
+	actor.hide()
+	await create_tween().tween_property(door, "rotation:y", 0.0, 0.28).finished
+	var rest := create_tween()
+	rest.tween_interval(3.3)
+	rest.tween_property(door, "rotation:y", -1.04, 0.25)
+	await rest.finished
+	actor.show()
+	var exit := create_tween()
+	exit.tween_method(door_walk.bind(actor, entry, outside), 0.0, 1.0, 0.49)
+	exit.parallel().tween_property(door, "rotation:y", 0.0, 0.38)
+	await exit.finished
+	actor.velocity = Vector3.ZERO
+	npc.inside = false
+
+func door_walk(weight: float, actor: CharacterBody3D, start: Vector3, finish: Vector3) -> void:
+	var next := start.lerp(finish, weight)
+	actor.phase += actor.position.distance_to(next) / 1.2
+	actor.position = next
+	actor.gait = "walk"
+	actor.moving = true
+	actor.look_toward(finish - start, horizontal(camera.global_basis.x), horizontal(camera.global_basis.y))
+	actor.draw_pose()
+
+func social_tick(delta: float) -> void:
+	if stage != "village": return
+	social_cooldown -= delta
+	if social_cooldown > 0.0: return
+	social_cooldown = 2.2
+	for pair in [["vendor", "worker", "Mais uma cesta, por favor."], ["fish", "mariner", "A maré baixou cedo."], ["priest", "companion", "As velas já estão acesas."]]:
+		var first: Dictionary = residents.get(pair[0], {})
+		var second: Dictionary = residents.get(pair[1], {})
+		if first.is_empty() or second.is_empty() or first.inside or second.inside: continue
+		var gap: Vector3 = second.actor.position - first.actor.position
+		if gap.length() > 2.7 or hero.position.distance_to(first.actor.position) < 1.4: continue
+		first.chat = 1.9
+		second.chat = 1.9
+		first.actor.look_toward(gap, horizontal(camera.global_basis.x), horizontal(camera.global_basis.y))
+		second.actor.look_toward(-gap, horizontal(camera.global_basis.x), horizontal(camera.global_basis.y))
+		ambient_chat(first.actor, pair[2])
+		social_cooldown = 8.0
+		return
+
+func ambient_chat(actor: Node3D, words: String) -> void:
+	var line := Label3D.new()
+	line.text = words
+	line.font_size = 35
+	line.pixel_size = 0.0035
+	line.modulate = Color("fff0d2")
+	line.outline_size = 8
+	line.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	actor.add_child(line)
+	line.position.y = 1.74
+	var pause := create_tween()
+	pause.tween_interval(1.7)
+	pause.tween_callback(line.queue_free)
 
 func _process(delta: float) -> void:
 	now += delta
@@ -151,7 +249,7 @@ func _process(delta: float) -> void:
 	for entry in world.interactions:
 		if not markers.has(entry.id): continue
 		var marker: Label = markers[entry.id]
-		var point := flat(entry.point) + Vector3.UP * 1.15
+		var point := on_floor(entry.point) + Vector3.UP * 1.15
 		marker.position = camera.unproject_position(point) - Vector2(140, 18)
 		marker.visible = not is_instance_valid(map_panel) and marker.position.y > 90 and marker.position.y < 595 and hero.position.distance_to(point) < 8.8
 	message_timer -= delta
@@ -171,6 +269,7 @@ func nearest_interaction() -> Dictionary:
 			found = entry
 	for id in residents:
 		var npc: Dictionary = residents[id]
+		if npc.inside: continue
 		var distance := here.distance_to(ground(npc.actor.position))
 		if distance < reach:
 			reach = distance
@@ -267,7 +366,17 @@ func _unhandled_input(event: InputEvent) -> void:
 		var ray := camera.project_ray_origin(get_viewport().get_mouse_position())
 		var into := camera.project_ray_normal(get_viewport().get_mouse_position())
 		var intersection = Plane(Vector3.UP).intersects_ray(ray, into)
-		if intersection is Vector3: path = world.nav.path(ground(hero.position), ground(intersection))
+		if intersection is Vector3:
+			var height: float = world.height_at(stage, ground(intersection))
+			var floor_hit = Plane(Vector3.UP, height).intersects_ray(ray, into)
+			if floor_hit is Vector3: path = world.nav.path(ground(hero.position), ground(floor_hit))
+
+func follow_floor(actor: CharacterBody3D, delta: float) -> void:
+	if stage == "village":
+		actor.position.y = move_toward(actor.position.y, world.height_at(stage, ground(actor.position)), delta * 5.0)
+
+func on_floor(point: Vector2) -> Vector3:
+	return Vector3(point.x, world.height_at(stage, point), point.y)
 
 func ground(point: Vector3) -> Vector2:
 	return Vector2(point.x, point.z)
