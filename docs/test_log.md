@@ -3,7 +3,7 @@
 ## 27/11/2026 — Unificação visual da aldeia
 
 - O teste regional verifica a sinalização das portas trancadas da forja e da igreja, a recusa de chamadas diretas para esses interiores, o tônico no exterior, a ida e volta da taverna com Rávio e Ivo em HD-2D e a saída bloqueada da demonstração. O percurso normal do prólogo segue disponível.
-- O Godot gerou dois vídeos a 24 fps em `build/art-review/`. A exploração tem 472 quadros e mostra a tentativa nas duas portas fechadas. A ida e volta da taverna tem 423 quadros e percorre as duas transições dentro do jogo.
+- O Godot gerou dois vídeos a 24 fps em `build/art-review/`. A exploração tem 478 quadros e mostra a tentativa nas duas portas fechadas. A ida e volta da taverna tem 423 quadros e percorre as duas transições dentro do jogo. O teste local confirmou que Rávio sobe o desnível da igreja.
 - [Rua](screenshots/aldeia-unificada-rua.png) e [taverna](screenshots/aldeia-unificada-taverna.png) renderizadas em Forward+ na RTX 5060. Aprovação artística pendente.
 
 ## 27/11/2026 — Reconstrução artística, branch `art-rework-hd2d`

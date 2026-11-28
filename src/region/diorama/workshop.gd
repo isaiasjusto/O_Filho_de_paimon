@@ -36,6 +36,13 @@ func _init(world: Node3D) -> void:
 	m.lantern.emission_enabled = true
 	m.lantern.emission = Color("f1bd77")
 	m.lantern.emission_energy_multiplier = .79
+	m.stained_blue = surface("4e797c")
+	m.stained_green = surface("77958a")
+	m.stained_gold = surface("c38b51")
+	for glass in [m.stained_blue,m.stained_green,m.stained_gold]:
+		glass.emission_enabled = true
+		glass.emission = glass.albedo_color
+		glass.emission_energy_multiplier = .51
 	m.greens = [surface("637642"), surface("546b3c"), surface("859457"), surface("3d5b42")]
 	for leaf in m.greens: leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.blossoms = [surface("bc736c"), surface("d6b481"), surface("a4829e")]
@@ -74,18 +81,6 @@ func trim(a: Vector3, to: Vector3, width := 0.16, depth := 0.18) -> void:
 func wall_section(pos: Vector3, size: Vector3, kind: int) -> void:
 	if size.x < 0.02 or size.y < 0.02: return
 	b.block(pos, size, m.plaster[kind], Vector3.ZERO, 0.055)
-	if kind != 2 or size.x < 0.16: return
-	var columns := maxi(1, roundi(size.x / 0.38))
-	var rows := maxi(1, roundi(size.y / 0.235))
-	var unit := size.x / columns
-	for row in rows:
-		var shift := -unit * .48 if row % 2 else 0.0
-		for col in columns + int(row % 2):
-			var left := maxf(0.0, col * unit + shift)
-			var right := minf((col + 1) * unit + shift, size.x)
-			var gap := sin(row * 6.7 + col * 5.1) * 0.046
-			var stone := pos + Vector3((left + right - size.x) * .5, (row + .5) * size.y / rows - size.y * .5, size.z * .5 - .009 + gap * .35)
-			b.block(stone, Vector3(right - left - .013, size.y / rows - .012, .071), m.stone, Vector3(0, 0, gap * .28), .17)
 
 func module(key: String, at: Vector3, scale := Vector3.ONE) -> void:
 	var asset := load("res://assets/art/aldeia_models/%s.glb" % key) as PackedScene
@@ -157,21 +152,87 @@ func frontage(origin: Vector3, width: float, depth: float, height: float, kind: 
 				trim(post + Vector3.UP*1.57, post + Vector3(-signf(x)*.37,1.87,0), .12, .13)
 			b.block(front + Vector3(-width*.40, 1.48, .38), Vector3(.35,.34,.078), m.iron)
 			b.add("cylinder", front + Vector3(-width*.40, 1.49, .43), Vector3(.18,.045,.18), m.brass, Vector3(PI*.5,0,0))
-		2:
-			module("chapel_tower", origin + Vector3(width * .20, height * .68, -depth * .21), Vector3(1.33, 1.26, 1.33))
-			for side in [-1.0, 1.0]:
-				var x: float = side * (width * .5 - .14)
-				for stage_index in 11:
-					var y := .20 + stage_index * .204
-					var depth_at := .57 - stage_index * .024
-					b.block(front + Vector3(x, y, .19), Vector3(.48,.196,depth_at), m.stone)
-				b.block(front + Vector3(x, 2.52, .18), Vector3(.57,.16,.49), m.sill)
-				b.add("seed", front + Vector3(x,2.71,.18), Vector3(.32,.29,.30), m.sill)
-			b.block(front + Vector3(0,.11,.51), Vector3(2.11,.20,.39), m.sill)
-			b.block(front + Vector3(0,.045,.83), Vector3(2.28,.085,.33), m.stone)
-			for x in [-.94,.94]:
-				b.add("cylinder", front + Vector3(x,.68,.44), Vector3(.16,.86,.16), m.sill)
-				b.add("cylinder", front + Vector3(x,1.13,.44), Vector3(.27,.14,.28), m.stone)
+
+func chapel(point: Vector2) -> void:
+	var front := Vector3(point.x, .42, point.y + 1.85)
+	for c in 2:
+		for i in 13:
+			var x := (i-6.0)*.425 + (c-.5)*.09
+			b.block(front+Vector3(x,-.305+c*.176,.055), Vector3(.415,.169,.38), m.paving[(i+c)%3])
+	for step in 3:
+		var lip := float(step)*.27
+		var top := .39-float(step)*.128
+		for slab in 6:
+			b.block(front+Vector3((slab-2.5)*.38,top-.50,.265+lip), Vector3(.372,.225,.42), m.stone)
+	for i in 16:
+		var y := (i+.5)*.203
+		for side in [-1.0,1.0]:
+			var x := .88 + pow(float(i)/16.0,8.0)*.18
+			b.block(front+Vector3(side*x,y,-.10), Vector3(.50,.192,.41), m.paving[(i+int(side)+1)%3],Vector3(0,0,.009*sin(i)),.18)
+		if i > 8:
+			b.block(front+Vector3(0,y,-.11), Vector3(1.27,.192,.34), m.stone)
+	for axis in [-1.0,1.0]:
+		var aisle := front+Vector3(axis*1.87,0,-.21)
+		for row in 11:
+			var y := (row+.5)*.203
+			for col in 4:
+				var x := (col-1.5)*.49
+				b.block(aisle+Vector3(x,y,0),Vector3(.485,.198,.31),m.paving[(row+col)%3],Vector3.ZERO,.18)
+		lancet(aisle+Vector3(axis*.10,.47,.19), .33, 1.26)
+		b.block(aisle+Vector3(0,2.22,-1.52), Vector3(2.03,.23,3.82), m.sill, Vector3(0,0,axis*-.23))
+		for col in 8:
+			for row in 12:
+				var distance := (col+.5)*.264-1.03
+				b.block(aisle+Vector3(distance,2.395-axis*distance*.23,-3.46+(row+.5)*.328), Vector3(.319,.07,.35), m.roof[2], Vector3(0,0,-axis*.23),.19)
+		# Squared buttresses are battered and capped separately from the aisle.
+		for z in [-.03,-1.61,-3.16]:
+			for i in 8:
+				b.block(front+Vector3(axis*2.73, (i+.5)*.245, z), Vector3(.49-i*.029,.234,.66-i*.035), m.stone)
+			b.block(front+Vector3(axis*2.73,2.04,z),Vector3(.37,.14,.50),m.sill,Vector3(0,0,.08*axis))
+		# Side walls catch grazing light and carry their own courses and piers.
+		for row in 10:
+			for col in 9:
+				var at := front+Vector3(axis*2.61,(row+.5)*.207,-.21-col*.433)
+				b.block(at,Vector3(.17,.195,.414),m.paving[(row+col)%3])
+		var sill := front+Vector3(axis*2.71,.37,-1.10)
+		b.block(sill,Vector3(.24,.13,.71), m.sill)
+	roof(front+Vector3(0,3.21,-1.72), 2.63, 4.20, 1.43, 2)
+	b.add("gable", front+Vector3(0,3.94,.065), Vector3(2.29,1.48,.23), m.stone)
+	arched(front + Vector3(0,.035,.27), .58, .88, .21, false)
+	door("church",front+Vector3(0,.02,.195),1.26,1.63)
+	b.block(front+Vector3(0,.95,.28),Vector3(1.10,.112,.09),m.edge,Vector3(0,0,.05))
+	b.block(front+Vector3(.23,.87,.342),Vector3(.112,.148,.065),m.clasp)
+	rose_window(front+Vector3(0,2.60,.13))
+	module("chapel_tower",front+Vector3(.82,2.76,-2.84),Vector3(.86,.93,.86))
+	host.block(front+Vector3(0,1.38,-1.85), Vector3(5.45,3.35,3.72))
+
+func lancet(at: Vector3, radius: float, height: float) -> void:
+	for i in 7:
+		var x := (i-3.0)*radius*.282
+		var y := height * (1.0 - pow(absf(x)/radius,2.0)*.53)
+		var glass: Material = [m.stained_blue, m.stained_gold, m.stained_green][(i+1)%3]
+		b.block(at+Vector3(x,y*.5,.029),Vector3(radius*.242,y,.056),glass,Vector3.ZERO,0)
+		for j in 3:
+			b.block(at+Vector3(x,y*(j+.65)/3.3,.067),Vector3(radius*.26,.023,.028),m.iron)
+	for side in [-1.0,1.0]:
+		var previous := at+Vector3(side*radius,0,.11)
+		for i in range(1,7):
+			var t := i/6.0
+			var next := at+Vector3(side*radius*(1.0-pow(t,4.1)),height*t,.11)
+			b.beam(previous,next,Vector2(.103,.138),m.sill)
+			previous=next
+	b.block(at+Vector3(0,-.02,.11),Vector3(radius*2.6,.093,.23),m.sill)
+
+func rose_window(at: Vector3) -> void:
+	b.add("cylinder",at,Vector3(.99,.15,.99),m.iron,Vector3(PI*.5,0,0))
+	for i in 16:
+		var t := i * TAU / 16.0
+		var radial := Vector3(cos(t),sin(t),0)
+		b.block(at+radial*.47+Vector3(0,0,.082),Vector3(.14,.195,.14),m.sill,Vector3(0,0,t))
+		if i%2 == 0:
+			b.add("seed",at+radial*.26+Vector3(0,0,.102),Vector3(.144,.18,.058),m.stained_gold if i%4==0 else m.stained_blue,Vector3(0,0,t))
+			b.beam(at+Vector3(0,0,.115),at+radial*.37+Vector3(0,0,.115),Vector2(.033,.038),m.sill)
+	b.add("seed",at+Vector3(0,0,.135),Vector3(.158,.158,.105),m.stained_green)
 
 func pane(center: Vector3, width: float, height: float, depth := 0.070, hue := Color("fbc98d")) -> void:
 	var material := surface(hue.to_html(false), "", 1.0, 0.35)
@@ -222,7 +283,7 @@ func shell(point: Vector2, width: float, depth: float, height: float, kind: int,
 	var structural_height := height - 0.48
 	var thickness := 0.22
 	var entry_width := width * 0.24
-	var entrance := 1.40 if kind != 2 else 1.88
+	var entrance := 1.40
 	var ledge := 0.41
 	host.block(origin + Vector3.UP * height * 0.5, Vector3(width, height, depth))
 	for sign_x in [-1.0, 1.0]:
@@ -240,9 +301,9 @@ func shell(point: Vector2, width: float, depth: float, height: float, kind: int,
 		var start := entry_width * 0.5
 		var length := width * 0.5 - start
 		var win := front + Vector3(side * (start + length * 0.54), 1.33, 0)
-		var window_y := 0.93 if kind != 2 else 1.46
+		var window_y := 0.93
 		win.y = window_y
-		var frame_h := 0.72 if kind != 2 else 1.20
+		var frame_h := 0.72
 		var bounds := [start, absf(win.x - front.x) - opening * 0.5, absf(win.x - front.x) + opening * 0.5, width * 0.5]
 		for pair in [Vector2(bounds[0], bounds[1]), Vector2(bounds[2], bounds[3])]:
 			wall_section(front + Vector3(side * (pair.x + pair.y) * 0.5, (height + ledge) * 0.5, 0), Vector3(pair.y - pair.x, height - ledge, thickness), kind)
@@ -251,7 +312,7 @@ func shell(point: Vector2, width: float, depth: float, height: float, kind: int,
 		wall_section(Vector3(win.x, (under + ledge) * 0.5, front.z), Vector3(opening, under - ledge, thickness), kind)
 		wall_section(Vector3(win.x, (height + above) * 0.5, front.z), Vector3(opening, height - above, thickness), kind)
 		pane(win - Vector3(0, 0, 0.035), opening, frame_h)
-		if kind != 2 and not door_id.is_empty():
+		if not door_id.is_empty():
 			for leaf in [-1.0, 1.0]:
 				var shutter := win + Vector3(leaf * (opening * 0.5 + 0.095), 0, 0.17)
 				b.block(shutter, Vector3(0.17, frame_h * 0.92, 0.07), m.shutter, Vector3(0, leaf * 0.18, 0))
@@ -268,16 +329,6 @@ func shell(point: Vector2, width: float, depth: float, height: float, kind: int,
 	trim(front + Vector3(-width * 0.5, height - 0.13, 0.14), front + Vector3(width * 0.5, height - 0.13, 0.14), 0.22)
 	if kind == 0:
 		trim(front + Vector3(-width * 0.5, height * 0.63, 0.125), front + Vector3(width * 0.5, height * 0.63, 0.125), 0.13)
-	if kind == 2:
-		var rose := front + Vector3(0, 2.77, 0.16)
-		b.add("cylinder", rose, Vector3(0.72, 0.11, 0.72), m.iron, Vector3(PI * 0.5, 0, 0))
-		for spoke in 12:
-			var angle := spoke * TAU / 12.0
-			var radial := Vector3(cos(angle), sin(angle), 0)
-			b.block(rose + radial * 0.38, Vector3(0.12, 0.21, 0.15), m.sill, Vector3(0, 0, angle))
-			if spoke % 2 == 0:
-				b.add("seed", rose + radial * 0.19 + Vector3(0, 0, 0.072), Vector3(0.115, 0.115, 0.053), m.fire if spoke == 0 or spoke == 6 else m.shutter)
-		b.add("seed", rose + Vector3(0, 0, 0.094), Vector3(0.14, 0.14, 0.056), m.brass)
 	arched(front + Vector3(0, 0.07, 0.18), entry_width * 0.50, entrance - entry_width * 0.53, 0.19, false)
 	door(door_id, front + Vector3(0, 0, 0.15), entry_width * 0.93, entrance * 0.94)
 	if door_id == "smithy":
@@ -298,10 +349,10 @@ func shell(point: Vector2, width: float, depth: float, height: float, kind: int,
 		var soot := origin + Vector3(width * 0.22, height + 0.91 + n * 0.151, -depth * 0.12)
 		masonry(soot, 0.55, 1, 0.135, 0.62)
 	b.block(origin + Vector3(width * 0.22, height + 2.04, -depth * 0.12), Vector3(0.69, 0.14, 0.71), m.sill)
-	if kind != 2: host.smoke(origin + Vector3(width * 0.22, height + 2.14, -depth * 0.12))
+	host.smoke(origin + Vector3(width * 0.22, height + 2.14, -depth * 0.12))
 	host.lantern(front + Vector3(width * 0.31, 1.44, 0.40), 0.69)
 	if not door_id.is_empty(): frontage(origin, width, depth, height, kind)
-	if door_id in ["smithy", "church"]:
+	if door_id == "smithy":
 		b.block(front + Vector3(0, .91, .25), Vector3(entry_width * .82, .11, .085), m.edge, Vector3(0,0,.07))
 		b.block(front + Vector3(.18, .85, .31), Vector3(.115, .17, .06), m.clasp)
 
@@ -565,6 +616,23 @@ func tavern() -> void:
 		trim(Vector3(side*.72,.20,4.01), Vector3(side*.72,1.34,4.01), .18,.20)
 	for i in 5:
 		b.block(Vector3((i-2)*.27,.042,3.93), Vector3(.26,.072,.67), m.paving[i%3])
+	# A built-in window seat gives the left bay its own silhouette and use.
+	var bench := Vector3(-4.48,0,-2.81)
+	for side in [-1.0,1.0]:
+		b.block(bench + Vector3(side*.64,.20,0),Vector3(.20,.42,.64),m.stone)
+		trim(bench+Vector3(side*.66,.45,-.30),bench+Vector3(side*.66,1.02,-.30),.11,.12)
+	b.block(bench+Vector3(0,.42,.015),Vector3(1.47,.12,.68),m.plank)
+	b.block(bench+Vector3(0,.51,.025),Vector3(1.26,.105,.53),m.cloth)
+	b.block(bench+Vector3(0,.76,-.29),Vector3(1.45,.33,.13),m.wood)
+	for i in 3:
+		b.add("seed",bench+Vector3((i-1)*.37,.60,-.11),Vector3(.32,.16,.25),m.cloth,Vector3(0,i*.21,0))
+	host.block(bench+Vector3(0,.37,0),Vector3(1.30,.70,.58))
+	for x in [1.08,4.40]:
+		trim(Vector3(x,1.10,-2.82),Vector3(x,2.64,-2.82),.13,.14)
+		trim(Vector3(x,2.31,-2.81),Vector3(x + (.31 if x<2 else -.31),2.62,-2.81),.115,.12)
+	trim(Vector3(.87,2.64,-2.77),Vector3(4.73,2.64,-2.77),.16,.19)
+	for i in 5:
+		b.add("seed",Vector3(2.62+i*.085,2.49-i*.035,-2.77),Vector3(.125,.17,.09),m.blossoms[1],Vector3(0,0,i*.21))
 	b.block(Vector3(0, 0.037, 1.94), Vector3(1.56, 0.017, 3.43), m.cloth)
 	for x in [-.78,.78]:
 		b.block(Vector3(x,.045,1.94), Vector3(.026,.013,3.43), m.brass)

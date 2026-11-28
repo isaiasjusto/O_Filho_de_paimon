@@ -131,12 +131,12 @@ func build_hud() -> void:
 
 func focus() -> Vector3:
 	if stage in Route.ROOMS: return hero.position * 0.14 + Vector3(0, 0.83, -0.44)
-	if stage == "village": return hero.position + Vector3(-1.40, 2.67, -3.36)
+	if stage == "village": return hero.position + Vector3(-1.40, 2.95, -3.73)
 	return hero.position + Vector3(0, 0.65, -1.10)
 
 func update_camera(weight: float) -> void:
 	camera_focus = camera_focus.lerp(focus(), weight)
-	camera.look_at_from_position(camera_focus + (Vector3(7.1, 8.8, 16.4) if stage == "village" else Vector3(5.6, 12, 13.0)), camera_focus)
+	camera.look_at_from_position(camera_focus + (Vector3(6.8, 7.7, 16.7) if stage == "village" else Vector3(5.6, 12, 13.0)), camera_focus)
 
 func _physics_process(delta: float) -> void:
 	if transition or get_parent().changing: return
@@ -272,6 +272,8 @@ func nearest_interaction() -> Dictionary:
 	var here := ground(hero.position)
 	for entry in world.interactions:
 		var distance := here.distance_to(entry.point)
+		if stage == "village" and distance < 0.54 and entry.id in Route.ROOMS:
+			return entry
 		if distance < reach:
 			reach = distance
 			found = entry

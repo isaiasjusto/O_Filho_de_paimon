@@ -45,7 +45,7 @@ func prepare(area: Rect2, visual := "") -> void:
 		var advanced := RenderingServer.get_current_rendering_method() == "forward_plus"
 		env.environment.background_color = Color("a0b9bb") if exterior else Color("201b20")
 		env.environment.ambient_light_color = Color("cadbcf")
-		env.environment.ambient_light_energy = 0.69 if exterior else 0.49
+		env.environment.ambient_light_energy = 0.58 if exterior else 0.49
 		if exterior:
 			var sky := Sky.new()
 			var air := ProceduralSkyMaterial.new()
@@ -58,7 +58,7 @@ func prepare(area: Rect2, visual := "") -> void:
 			env.environment.background_mode = Environment.BG_SKY
 			env.environment.fog_enabled = true
 			env.environment.fog_light_color = Color("b3c3c0")
-			env.environment.fog_density = 0.0016
+			env.environment.fog_density = 0.0009
 		if advanced:
 			env.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 			env.environment.ssao_enabled = true

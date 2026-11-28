@@ -123,6 +123,9 @@ func run() -> void:
 	field.toggle_map()
 	check(is_instance_valid(field.map_panel), "mapa abre")
 	field.toggle_map()
+	await walk_to(field, Vector2(4.2, -2.43))
+	await create_timer(.20).timeout
+	check(field.hero.position.y > .13, "degraus da igreja elevam Rávio")
 	for room in ["smithy", "church"]:
 		use(field, room)
 		check(not field.transition and field.message.text.contains("trancada"), "porta sinaliza bloqueio de " + room)
@@ -177,7 +180,7 @@ func demo_unity(field: Control) -> void:
 	await create_timer(2.5).timeout
 	for id in ["church", "smithy"]:
 		var point: Vector2 = entry(field, id).point
-		await walk_to(field, point + Vector2(0, .74))
+		await walk_to(field, point + Vector2(0, .13))
 		field.interact()
 		check(field.message.text.contains("trancada") and game.stage == "village", "vídeo: " + id + " fechada")
 		await create_timer(3.0).timeout

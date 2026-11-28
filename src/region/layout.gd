@@ -24,6 +24,10 @@ func resident(id: String, skin: int, point: Vector2, points: Array, text: String
 
 func height_at(stage: String, point: Vector2) -> float:
 	if stage != "village": return 0.0
+	if absf(point.x - 4.2) < 1.14 and point.y >= -3.05 and point.y < -1.85:
+		if point.y < -2.53: return .42
+		if point.y < -2.25: return .29
+		return .16
 	if point.x < -12.65: return -0.56
 	return minf(0.0, -0.42 + floorf((point.x + 12.65) / 0.40) * 0.14)
 
@@ -61,16 +65,18 @@ func village(previous: String, preview: bool) -> void:
 	for i in 3:
 		var at: Vector2 = building_points[i]
 		var width: float = [4.8, 4.3, 5.5][i]
-		building(at, width, 3.7, [3.47, 3.07, 3.59][i], i, Route.ROOMS[i])
-		var step := Vector3(at.x, 0.08, at.y + 2.03)
-		box(step, Vector3(1.74, 0.15, 0.43), mats.wall)
 		var door_at := at + Vector2(0, 2.25)
 		var id: String = Route.ROOMS[i]
+		if id == "church":
+			workshop.chapel(at)
+		else:
+			building(at, width, 3.7, [3.47, 3.07][i], i, id)
+			box(Vector3(at.x, 0.08, at.y + 2.03), Vector3(1.74, 0.15, 0.43), mats.wall)
 		if id == "inn":
 			trigger(id, door_at, Route.ROOM_NAMES[i], id)
 		else:
 			trigger(id, door_at, Route.ROOM_NAMES[i] + " · fechada", "", "A porta está trancada.")
-		flag(Vector3(at.x - width * 0.33, 1.7, at.y + 1.95))
+		if id != "church": flag(Vector3(at.x - width * 0.33, 1.7, at.y + 1.95))
 		if previous == Route.ROOMS[i]: arrival = door_at + Vector2(0, 1)
 	for data in [[Vector2(10.5, -6.9), 3.8, 3.6, 2.85, 1], [Vector2(-7.2, -8.65), 4.0, 3.4, 2.8, 0]]:
 		building(data[0], data[1], data[2], data[3], data[4])
@@ -95,7 +101,7 @@ func village(previous: String, preview: bool) -> void:
 		var at: Vector2 = [Vector2(-10.7, -6.5), Vector2(-4.2, 3.0), Vector2(6.45, -0.7), Vector2(12.3, 7.8)][i]
 		workshop.tree(Vector3(at.x,0,at.y), 2.85 + (i % 2) * 0.45, i + 2)
 	workshop.well(Vector3(0.6, 0, 2.0))
-	for point in [Vector2(-11.7, -0.52), Vector2(-9.2, -0.27), Vector2(-12.8, 5.8), Vector2(9.1, 4.9), Vector2(-4.12, -1.87), Vector2(5.4, -1.9)]:
+	for point in [Vector2(-11.7, -0.52), Vector2(-9.2, -0.27), Vector2(-12.8, 5.8), Vector2(9.1, 4.9), Vector2(-4.12, -1.87), Vector2(5.95, -1.65)]:
 		var floor_y := height_at("village", point)
 		workshop.barrel(Vector3(point.x, floor_y, point.y), 0.73)
 		workshop.crate(Vector3(point.x + 0.51, height_at("village", point + Vector2(0.51,0)), point.y + 0.125), 0.46)
