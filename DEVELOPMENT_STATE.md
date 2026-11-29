@@ -7,6 +7,7 @@
 - **Identidade** · Comparação de Rávio HD-2D e 3D no mesmo trecho da aldeia, com coloração, malha, rig e quatro ações editáveis em Blender. A decisão visual permanece aberta.
 - **Narrativa** · Primeiro ato jogável. As 21 conversas foram reescritas. Ivo, Amaro e Elias ligam o relato do cais à marca na saída. Menus, escolhas condicionais, diário e salvamento com duas revisões alternadas.
 - **Combate** · Prova isolada de um Rastejante com grade, alcance, altura, fila, cancelamento, dano e reação no fim do turno. O combate ainda está fora da sequência narrativa.
+- **Entrega Win64** · Pacote separado em `Saved/Builds/Fase4/Windows`. Em 1080p nativo, os cinco pontos amostrados com órbita ficaram entre 80,98 e 91,40 FPS médios no HD-2D e entre 80,81 e 90,43 FPS no 3D.
 - **Evidências** · [Comparação e vídeos](Art/Phase4/README.md) e [relatório de testes](Art/Phase4/VALIDACAO.md).
 
 
