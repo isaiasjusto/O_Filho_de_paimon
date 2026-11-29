@@ -269,7 +269,8 @@ void ACoastGameMode::AdvanceBenchmark(ACoastCharacter& Character)
         FrameMetrics.Add((Now-BenchmarkPrevious)*1000.0);
     }
     BenchmarkPrevious=Now;
-    if (Elapsed<5.5)
+    if (bBenchmarkOrbit) { Character.ApplyOrbitInput(FVector2D(.13,0),GetWorld()->GetDeltaSeconds(),false); }
+    if (Elapsed<BenchmarkSampleSeconds+1.5)
     {
         return;
     }

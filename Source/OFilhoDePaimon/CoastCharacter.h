@@ -2,15 +2,19 @@
 
 #include "GameFramework/Character.h"
 #include "InputActionValue.h"
+#include "CalProgress.h"
 #include "CoastCharacter.generated.h"
 
 class ACalResident;
+class ACalTacticalTrial;
 class UDataTable;
 class UCameraComponent;
 class UInputAction;
 class UInputMappingContext;
 class UPaperFlipbook;
 class UPaperFlipbookComponent;
+class UAnimSequence;
+class USkeletalMeshComponent;
 class USpringArmComponent;
 
 UENUM(BlueprintType)
@@ -44,6 +48,23 @@ public:
     FText GetVillagePrompt() const;
     bool HasDialogue() const { return Dialogue.IsValidIndex(DialoguePage); }
     FString GetDialogueLine() const;
+    FText GetStoryObjective() const;
+    ACalTacticalTrial* GetTacticalTrial() const { return TacticalTrial; }
+    bool IsChoosing() const;
+    const TArray<FText>& GetChoices() const { return Choices; }
+    int32 GetChoiceIndex() const { return ChoiceIndex; }
+    void SelectChoice(int32 Index);
+    void OpenTitle();
+    bool HasMenu() const { return Menu != EMenu::None; }
+    FText GetMenuTitle() const;
+    FText GetJournalSummary() const;
+    FText GetNotice() const;
+    TArray<FText> GetMenuItems() const;
+    int32 GetMenuIndex() const { return MenuIndex; }
+    void ActivateMenuItem(int32 Index);
+    class UTexture2D* GetDialoguePortrait() const { return DialoguePortrait; }
+    bool SaveProgress(bool bNotify = true);
+    bool LoadProgress(bool bNotify = true);
     const FText& GetDialogueSpeaker() const { return DialogueSpeaker; }
     const FText& GetDialogueOccupation() const { return DialogueOccupation; }
     int32 GetDialogueVisibleCharacters() const;
@@ -80,6 +101,10 @@ protected:
 
 private:
     friend class ACoastGameMode;
+    friend class ACalTacticalTrial;
+    UPROPERTY() TObjectPtr<ACalTacticalTrial> TacticalTrial;
+    void EnableModelComparison();
+    void UpdateComparisonAnimation(float FigureYaw, bool bWalking, bool bRunning);
     void CreateInput();
     void SetOrbitPreset(float Pitch, float Yaw, float Arm);
     void UpdateOrbit(float DeltaSeconds);
@@ -93,6 +118,18 @@ private:
     void DecreaseSensitivity();
     void ChangeSensitivity(float Delta);
     void CloseDialogue();
+    void FinishDialogue();
+    void RecordStoryEvent(FName Entry);
+    bool IsNearTrail() const;
+    void ChangeMenuCursor(int32 Delta);
+    void CancelInput();
+    void SetMenuCursorVisible();
+    void NextChoice();
+    void PreviousChoice();
+    void CycleRunBinding();
+    void ApplyRunBinding();
+    void SaveFromInput() { SaveProgress(); }
+    void LoadFromInput() { LoadProgress(); }
     void CycleLighting();
     bool TryResidentInteraction();
     ACalResident* NearbyResident() const;
@@ -141,6 +178,28 @@ private:
     UPROPERTY()
     TObjectPtr<class USoundBase> WoodStep;
 
+    UPROPERTY() TObjectPtr<UInputAction> ChoiceNextAction;
+    UPROPERTY() TObjectPtr<UInputAction> ChoicePreviousAction;
+    UPROPERTY() TObjectPtr<UInputAction> SaveAction;
+    UPROPERTY() TObjectPtr<UInputAction> LoadAction;
+    UPROPERTY() TObjectPtr<UInputAction> RunBindingAction;
+    UPROPERTY() TObjectPtr<class UTexture2D> DialoguePortrait;
+
+    enum class EMenu : uint8 { None, Title, Pause, Settings, Journal };
+    EMenu Menu = EMenu::None;
+    EMenu ReturnMenu = EMenu::None;
+    int32 MenuIndex = 0;
+    UPROPERTY() TObjectPtr<USkeletalMeshComponent> ComparisonModel;
+    UPROPERTY() TArray<TObjectPtr<UAnimSequence>> ComparisonClips;
+    UPROPERTY() TObjectPtr<UAnimSequence> ActiveComparisonClip;
+    bool bComparisonModelActive = false;
+    FCalProgress Progress;
+    TArray<FText> Choices;
+    TArray<FText> Replies;
+    FName PendingJournalEntry;
+    int32 ChoiceIndex = 0;
+    bool bChoiceConfirmed = false;
+    int32 RunButton = 0;
     TWeakObjectPtr<ACalResident> TalkingResident;
     TArray<FText> Dialogue;
     FText DialogueSpeaker;

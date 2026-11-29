@@ -1,5 +1,15 @@
 # O Filho de Paimon · Unreal Engine
 
+## 29/11/2026 — Fase 4 · O Silêncio dos Sete
+
+- **Base preservada** · Tag `fase3-win64` no commit `21b4182`. O pacote Win64 da Fase 3 continua em `Saved/Builds/Fase3/Windows`. O mapa, a entrada da taverna, os sprites, a navegação, o áudio da aldeia e a câmera da Fase 3 foram a base da execução.
+- **Auditoria** · O arquivo Godot `c5b3723` foi consultado. A divisão entre grade, regras de alcance, fila e resolução foi reaproveitada em C++. O encontro da prisão continua reservado para os atos posteriores.
+- **Identidade** · Comparação de Rávio HD-2D e 3D no mesmo trecho da aldeia, com coloração, malha, rig e quatro ações editáveis em Blender. A decisão visual permanece aberta.
+- **Narrativa** · Primeiro ato jogável. As 21 conversas foram reescritas. Ivo, Amaro e Elias ligam o relato do cais à marca na saída. Menus, escolhas condicionais, diário e salvamento com duas revisões alternadas.
+- **Combate** · Prova isolada de um Rastejante com grade, alcance, altura, fila, cancelamento, dano e reação no fim do turno. O combate ainda está fora da sequência narrativa.
+- **Evidências** · [Comparação e vídeos](Art/Phase4/README.md) e [relatório de testes](Art/Phase4/VALIDACAO.md).
+
+
 ## 28/11/2026 — Fase 3 da Aldeia Costeira
 
 - **Ponto de partida** · A direção anterior foi aprovada. O checkpoint Git 4cb5706 guarda a primeira aldeia jogável.

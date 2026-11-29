@@ -1,6 +1,7 @@
 #include "CoastCharacter.h"
 
 #include "CalDialogue.h"
+#include "Engine/Texture2D.h"
 #include "CalResident.h"
 #include "CoastGameMode.h"
 #include "Engine/World.h"
@@ -24,12 +25,12 @@ void ACoastCharacter::UpdateOrbit(float DeltaSeconds)
         return;
     }
     CameraBoom->SetWorldRotation(FMath::RInterpTo(CameraBoom->GetComponentRotation(), OrbitTarget, DeltaSeconds, 19.0f));
-    CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, OrbitArmTarget, DeltaSeconds, 10.0f);
+    CameraBoom->TargetArmLength = FMath::FInterpTo(CameraBoom->TargetArmLength, OrbitArmTarget * (HasDialogue() ? .82f : 1.0f), DeltaSeconds, 8.0f);
 }
 
 void ACoastCharacter::ApplyOrbitInput(FVector2D Axis, float DeltaSeconds, bool bMouse)
 {
-    if (!bVillageEnabled)
+    if (!bVillageEnabled || HasDialogue() || HasMenu())
     {
         return;
     }
@@ -122,9 +123,17 @@ bool ACoastCharacter::TryResidentInteraction()
         {
             DialogueSince -= 60;
         }
+        else if (IsChoosing())
+        {
+            SelectChoice(ChoiceIndex);
+        }
         else if (++DialoguePage >= Dialogue.Num())
         {
-            CloseDialogue();
+            FinishDialogue();
+        }
+        else
+        {
+            DialogueSince = GetWorld()->GetTimeSeconds();
         }
         return true;
     }
@@ -139,16 +148,32 @@ bool ACoastCharacter::TryResidentInteraction()
     {
         return false;
     }
-    Dialogue = {Row->First};
-    if (!Row->Second.IsEmpty())
+    const bool bAlternate = !Row->Requires.IsNone() && Progress.Journal.Contains(Row->Requires) && !Row->AlternateFirst.IsEmpty();
+    Dialogue = {bAlternate ? Row->AlternateFirst : Row->First};
+    const FText& Second = bAlternate ? Row->AlternateSecond : Row->Second;
+    if (!Second.IsEmpty()) { Dialogue.Add(Second); }
+
+    const bool bOffersChoices = Row->Requires.IsNone() || bAlternate;
+    if (bOffersChoices && !Row->ChoiceA.IsEmpty())
     {
-        Dialogue.Add(Row->Second);
+        Choices.Add(Row->ChoiceA);
+        Replies.Add(Row->ReplyA);
     }
+    if (bOffersChoices && !Row->ChoiceB.IsEmpty())
+    {
+        Choices.Add(Row->ChoiceB);
+        Replies.Add(Row->ReplyB);
+    }
+    PendingJournalEntry = bAlternate ? Row->OnAlternateComplete : Row->OnComplete;
+    SetMenuCursorVisible();
+    DialoguePortrait = Row->Portrait.LoadSynchronous();
     DialoguePage = 0;
     DialogueSince = GetWorld()->GetTimeSeconds();
     DialogueSpeaker = Row->Speaker;
     DialogueOccupation = Row->Occupation;
     TalkingResident = Resident;
+    const FVector TowardResident = (Resident->GetActorLocation()-GetActorLocation()).GetSafeNormal2D();
+    if (!TowardResident.IsNearlyZero()) { TravelHeading=TowardResident; bHasTravelHeading=true; }
     Resident->SetConversing(true);
     GetCharacterMovement()->StopMovementImmediately();
     ConsumeMovementInputVector();
@@ -176,7 +201,14 @@ void ACoastCharacter::CloseDialogue()
     }
     TalkingResident.Reset();
     Dialogue.Reset();
+    Choices.Reset();
+    Replies.Reset();
+    DialoguePortrait = nullptr;
+    PendingJournalEntry = NAME_None;
     DialoguePage = 0;
+    ChoiceIndex = 0;
+    bChoiceConfirmed = false;
+    SetMenuCursorVisible();
 }
 
 void ACoastCharacter::SetFootstepSounds(USoundBase* Stone, USoundBase* Wood)

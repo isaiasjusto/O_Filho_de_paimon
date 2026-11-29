@@ -1,9 +1,11 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Doctor','Build','MovementCheck','PlayMovementCheck','ImportTavern','PlayTavern','ImportCity','PlayCity','ImportPhase3','PackageCity')]
+    [ValidateSet('Doctor','Build','MovementCheck','PlayMovementCheck','ImportTavern','PlayTavern','ImportCity','PlayCity','ImportPhase3','PackageCity','PackagePhase4')]
     [string]$Action = 'Doctor',
     [string]$EngineRoot,
-    [switch]$Performance
+    [switch]$Performance,
+    [switch]$Ravio3D,
+    [switch]$Tactics
 )
 
 $ErrorActionPreference = 'Stop'
@@ -54,9 +56,9 @@ if ($Action -eq 'Build') {
     exit $LASTEXITCODE
 }
 
-if ($Action -eq 'PackageCity') {
+if ($Action -in @('PackageCity','PackagePhase4')) {
     $uat = Join-Path $EngineRoot 'Engine/Build/BatchFiles/RunUAT.bat'
-    $archive = Join-Path (Split-Path $project -Parent) 'Saved/Builds/Fase3'
+    $archive = Join-Path (Split-Path $project -Parent) 'Saved/Builds/Fase4'
     & $uat BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -package -archive "-archivedirectory=$archive" '-map=/Game/BecoDaCal/Maps/L_BecoDaCal' -unattended -nop4 -utf8output
     exit $LASTEXITCODE
 }
@@ -73,6 +75,8 @@ if ($Action -in @('MovementCheck','ImportTavern','ImportCity','ImportPhase3')) {
 
 $map = if ($Action -eq 'PlayCity') { '/Game/BecoDaCal/Maps/L_BecoDaCal' } elseif ($Action -eq 'PlayTavern') { '/Game/BecoDaCal/Maps/L_TavernReview' } else { '/Game/Development/L_MovementCheck' }
 $arguments = @($project, $map, '-game', '-log')
+if ($Ravio3D) { $arguments += '-CalRavio3D' }
+if ($Tactics) { $arguments += '-CalTactics' }
 if ($Performance) { $arguments += '-ExecCmds=r.ScreenPercentage 88' }
 & $editor @arguments
 exit $LASTEXITCODE

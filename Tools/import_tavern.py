@@ -218,22 +218,9 @@ float f = dot(q,float2(16,9.1))+T*3.39;
 return normalize(float3(.195*cos(u)-.16*cos(v)+.052*cos(f),
                         .16*cos(u)+.12*cos(v)+.06*sin(f),1));""",70)
     if BUILD_CITY:
-        base.set_editor_property("code","""float2 q = WP.xy*.01;
-float warp = sin(q.x*.83+sin(q.y*.46))*1.01 + sin(q.y*.35+q.x*.25)*1.62;
-float waves = .52*sin(q.y*2.9+q.x*.37+warp+T*1.45) + .32*sin(q.x*1.88-q.y*1.68 + warp*.7 -T*1.88);
-float near = saturate(1.0-abs(q.y+10.4+sin(q.x*.29)*1.6)*.21) * smoothstep(-17.,-8.,q.x)*(1-smoothstep(19.,22.,q.x));
-float outer = lerp(11.5,22.0,smoothstep(18.,35.,q.x)) + 1.08*sin(q.x*.19)+.53*sin(q.x*.59);
-float coast = (1-smoothstep(.24,2.3,abs(-q.y-outer))) * smoothstep(17.,22.,q.x)*(1-smoothstep(70.,77.,q.x));
-near=max(near,coast*.86);
-float streak = smoothstep(.55,.82,waves+.18*sin(q.y*7.87+q.x*5.24+T*.5))*near;
-float3 water = lerp(float3(.016,.062,.093),float3(.033,.175,.162),near*.78 + waves*.10);
-return lerp(water,float3(.37,.52,.46),streak*.56);""")
-        normal.set_editor_property("code","""float2 q = WP.xy*.01;
-float w = sin(q.x*.53+sin(q.y*.31))*1.86 + cos(q.y*.29+q.x*.25)*1.34;
-float u=q.y*2.8+q.x*.40+w+T*1.4;
-float v=q.x*2.02-q.y*1.3+w*.64-T*1.9;
-float a=.087*cos(u)+.046*cos(v)+.017*sin(q.x*9.1+q.y*6.3+T*2.5);
-return normalize(float3(.07*cos(v)+.034*sin(q.x*4.8+q.y*7.6+T*1.3),a,1));""")
+        tools_dir=Path(__file__).resolve().parent
+        base.set_editor_property("code",(tools_dir/"CalSeaColor.hlsl").read_text(encoding="utf-8"))
+        normal.set_editor_property("code",(tools_dir/"CalSeaNormal.hlsl").read_text(encoding="utf-8"))
     material_editor.connect_material_property(base,"",unreal.MaterialProperty.MP_BASE_COLOR)
     material_editor.connect_material_property(normal,"",unreal.MaterialProperty.MP_NORMAL)
     roughness=material_editor.create_material_expression(material,unreal.MaterialExpressionConstant,-240,310)

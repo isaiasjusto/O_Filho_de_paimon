@@ -1,8 +1,11 @@
 #include "CoastGameMode.h"
 
 #include "CalHud.h"
+#include "CalTacticalTrial.h"
 #include "CoastCharacter.h"
 #include "Camera/CameraActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -13,6 +16,39 @@
 #include "Misc/Paths.h"
 #include "Sound/SoundBase.h"
 #include "TimerManager.h"
+
+namespace
+{
+void PlaceTrailPost(UWorld& World)
+{
+    UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr,TEXT("/Engine/BasicShapes/Cube.Cube"));
+    const auto Material = [](const TCHAR* Key)
+    {
+        const FString Name=FString(TEXT("MI_"))+Key;
+        return LoadObject<UMaterialInterface>(nullptr,*(TEXT("/Game/BecoDaCal/Materials/CityInstances/")+Name+TEXT(".")+Name));
+    };
+    UMaterialInterface* Wood=Material(TEXT("Oak_Worn"));
+    UMaterialInterface* Lime=Material(TEXT("Lime_Damp"));
+    UMaterialInterface* Stone=Material(TEXT("Gneiss_Moss"));
+    const auto Part = [&](const TCHAR* Label,FVector At,FVector Scale,FRotator Rotation,UMaterialInterface* Finish)
+    {
+        if (AStaticMeshActor* Prop=World.SpawnActor<AStaticMeshActor>(At,Rotation))
+        {
+            UStaticMeshComponent* Component=Prop->GetStaticMeshComponent();
+            Component->SetMobility(EComponentMobility::Movable);
+            Component->SetStaticMesh(Cube);
+            Component->SetMaterial(0,Finish);
+            Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            Prop->SetActorScale3D(Scale);
+            Prop->Tags.Add(FName(Label));
+        }
+    };
+    Part(TEXT("CalTrailFoundation"),FVector(6774,-1448,14),FVector(.51,.42,.33),FRotator(-5,-9,0),Stone);
+    Part(TEXT("CalTrailPost"),FVector(6777,-1448,65),FVector(.13,.17,1.08),FRotator(-9,13,6),Wood);
+    Part(TEXT("CalTrailLime"),FVector(6776,-1458,103),FVector(.11,.011,.16),FRotator(-7,13,6),Lime);
+    Part(TEXT("CalTrailBrokenTip"),FVector(6779,-1448,122),FVector(.10,.13,.18),FRotator(25,19,-6),Wood);
+}
+}
 
 ACoastGameMode::ACoastGameMode()
 {
@@ -50,6 +86,7 @@ void ACoastGameMode::StartPlay()
     if (Character && bCity)
     {
         Character->EnableVillage();
+        PlaceTrailPost(*GetWorld());
         int32 Light = 1;
         FParse::Value(FCommandLine::Get(),TEXT("CalLight="),Light);
         ApplyVillageLighting(Light-1);
@@ -73,6 +110,15 @@ void ACoastGameMode::StartPlay()
         }
     }
 
+    if (bCity && Character && (FParse::Param(FCommandLine::Get(),TEXT("CalTactics")) ||
+        FParse::Param(FCommandLine::Get(),TEXT("CalTacticsAudit"))))
+    {
+        if (ACalTacticalTrial* Trial=GetWorld()->SpawnActor<ACalTacticalTrial>(FVector(10250,-2400,320),FRotator::ZeroRotator))
+        {
+            Trial->Start(*Character);
+            return;
+        }
+    }
     if (bCity && FParse::Param(FCommandLine::Get(),TEXT("CalTourShots")))
     {
         SchedulePhase3Shots();
@@ -87,7 +133,22 @@ void ACoastGameMode::StartPlay()
     if (bCity && FParse::Param(FCommandLine::Get(),TEXT("CalBenchmark")))
     {
         bBenchmark = true;
+        FParse::Value(FCommandLine::Get(),TEXT("CalBenchSeconds="),BenchmarkSampleSeconds);
+        BenchmarkSampleSeconds=FMath::Clamp(BenchmarkSampleSeconds,4.f,60.f);
+        bBenchmarkOrbit=FParse::Param(FCommandLine::Get(),TEXT("CalBenchOrbit"));
         SetActorTickEnabled(true);
+        return;
+    }
+    if (bCity && Character && FParse::Param(FCommandLine::Get(),TEXT("CalInputAudit")))
+    {
+        Character->OpenTitle();
+        bInputAudit=true;
+        SetActorTickEnabled(true);
+        return;
+    }
+    if (bCity && Character && FParse::Param(FCommandLine::Get(),TEXT("CalStoryReload")))
+    {
+        VerifyStoryReload(*Character);
         return;
     }
     int32 Frames = 0;
@@ -118,12 +179,16 @@ void ACoastGameMode::StartPlay()
         if (bCity && View == TEXT("Orbit")) { Track = EReviewTrack::Orbit; }
         if (bCity && View == TEXT("Dialogue")) { Track = EReviewTrack::Dialogue; }
         if (bCity && View == TEXT("Tour")) { Track = EReviewTrack::Tour; }
+        if (bCity && View == TEXT("Identity")) { Track = EReviewTrack::Identity; }
+        if (bCity && View == TEXT("Story") && FParse::Param(FCommandLine::Get(),TEXT("CalStoryTest"))) { Track = EReviewTrack::Story; }
         WalkFrameCount = FMath::Clamp(Frames, 1, 1440);
         bReviewDry = FParse::Param(FCommandLine::Get(),TEXT("CalDry"));
         const bool bPhase3 = FParse::Param(FCommandLine::Get(),TEXT("CalPhase3"));
         const FString Folder = Track == EReviewTrack::Tavern ? (bPhase3 ? TEXT("Phase3Tavern") : TEXT("CityTavern"))
             : Track == EReviewTrack::Coast ? TEXT("CityCoast")
             : Track == EReviewTrack::Orbit ? TEXT("Phase3Orbit")
+            : Track == EReviewTrack::Story ? TEXT("Phase4Story")
+            : Track == EReviewTrack::Identity ? (Character->bComparisonModelActive ? TEXT("Phase4Ravio3D") : TEXT("Phase4RavioHD"))
             : Track == EReviewTrack::Dialogue ? TEXT("Phase3Dialogue")
             : Track == EReviewTrack::Tour ? TEXT("Phase3Tour") : bCity ? TEXT("CityWalk") : TEXT("CalWalk");
         WalkDirectory = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots") / Folder);
@@ -139,6 +204,11 @@ void ACoastGameMode::StartPlay()
     }
 
     FString ShotName;
+    if (bCity && Character && !FParse::Value(FCommandLine::Get(), TEXT("CalReviewShot="), ShotName) &&
+        !FParse::Param(FCommandLine::Get(), TEXT("CalSkipTitle")))
+    {
+        Character->OpenTitle();
+    }
     if (!FParse::Value(FCommandLine::Get(), TEXT("CalReviewShot="), ShotName))
     {
         return;
@@ -236,6 +306,11 @@ void ACoastGameMode::Tick(float DeltaSeconds)
         RequestEngineExit(TEXT("Cal walk pawn missing"));
         return;
     }
+    if (bInputAudit)
+    {
+        AdvanceInputAudit(*Pawn,*Player,DeltaSeconds);
+        return;
+    }
     if (bOrbitAudit)
     {
         AdvanceOrbitAudit(*Pawn);
@@ -296,10 +371,12 @@ void ACoastGameMode::Tick(float DeltaSeconds)
         }
     }
 
-    AdvancePhase3Review(*Pawn);
+    if (Track == EReviewTrack::Identity) { AdvanceIdentityReview(*Pawn); }
+    else if (Track == EReviewTrack::Story) { AdvanceStoryReview(*Pawn); }
+    else { AdvancePhase3Review(*Pawn); }
     const FString Frame = FString::Printf(TEXT("Frame_%04d.png"), ++CapturedWalkFrames);
     if (!bReviewDry)
     {
-        FScreenshotRequest::RequestScreenshot(WalkDirectory / Frame, Track == EReviewTrack::Dialogue, false);
+        FScreenshotRequest::RequestScreenshot(WalkDirectory / Frame, Track == EReviewTrack::Dialogue || Track == EReviewTrack::Identity || Track == EReviewTrack::Story, false);
     }
 }

@@ -19,13 +19,18 @@ public:
     FText ApplyVillageLighting(int32 Preset);
 
 private:
-    enum class EReviewTrack : uint8 { Walk, Tavern, Coast, Orbit, Dialogue, Tour };
+    enum class EReviewTrack : uint8 { Walk, Tavern, Coast, Orbit, Dialogue, Tour, Identity, Story };
     bool SelectReviewCamera(APlayerController& Player, const FString& View) const;
     void StartRecording(ACoastCharacter& Character);
     void SchedulePhase3Shots();
     void AdvancePhase3Review(ACoastCharacter& Character);
     void AdvanceBenchmark(ACoastCharacter& Character);
     void AdvanceOrbitAudit(ACoastCharacter& Character);
+    bool OpenReviewDialogue(ACoastCharacter& Character, FName Resident, float Distance);
+    void AdvanceStoryReview(ACoastCharacter& Character);
+    void VerifyStoryReload(ACoastCharacter& Character);
+    void AdvanceInputAudit(ACoastCharacter& Character, APlayerController& Player, float DeltaSeconds);
+    void AdvanceIdentityReview(ACoastCharacter& Character);
     void AdvanceTavernReview(ACoastCharacter& Character);
     bool WalkTowards(ACoastCharacter& Character, const FVector& Goal) const;
 
@@ -46,6 +51,15 @@ private:
     double BenchmarkTime = 0.0;
     double BenchmarkPrevious = 0.0;
     int32 BenchIndex = 0;
+    float BenchmarkSampleSeconds = 4.f;
+    bool bBenchmarkOrbit = false;
+    bool bInputAudit = false;
+    int32 InputFrame = 0;
+    float AuditWalkSpeed = 0.f;
+    float AuditRunSpeed = 0.f;
+    float AuditInitialYaw = 0.f;
+    bool bTitleViaKeyboard = false;
+    bool bPauseViaGamepad = false;
     bool bBenchmark = false;
     bool bOrbitAudit = false;
     bool bReviewDry = false;

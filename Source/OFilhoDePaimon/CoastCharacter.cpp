@@ -9,6 +9,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/LocalPlayer.h"
@@ -44,6 +45,11 @@ ACoastCharacter::ACoastCharacter()
     Figure->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Figure->SetCastShadow(true);
     Figure->Stop();
+    ComparisonModel = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("ComparisonModel"));
+    ComparisonModel->SetupAttachment(RootComponent);
+    ComparisonModel->SetRelativeLocation(FVector(0,0,-73));
+    ComparisonModel->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    ComparisonModel->SetVisibility(false);
 
     CameraBoom = CreateDefaultSubobject<UCalOrbitArm>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);
@@ -67,6 +73,7 @@ void ACoastCharacter::ConfigureHarborCamera()
     CameraBoom->ProbeChannel = ECC_Camera;
     CameraBoom->ProbeSize = 15.0f;
     Figure->SetLightingChannels(true, false, false);
+    ComparisonModel->SetLightingChannels(true, false, false);
     Camera->SetFieldOfView(48.0f);
     Camera->PostProcessBlendWeight = 0.0f;
 }
@@ -77,6 +84,7 @@ void ACoastCharacter::ConfigureRoomCamera()
     CameraBoom->TargetArmLength = 929.0f;
     CameraBoom->TargetOffset = FVector(0.0, 0.0, 128.0);
     Figure->SetLightingChannels(false, true, false);
+    ComparisonModel->SetLightingChannels(false, true, false);
     Camera->SetFieldOfView(53.0f);
     Camera->PostProcessSettings.bOverride_AutoExposureBias = true;
     Camera->PostProcessSettings.AutoExposureBias = -2.0f;
@@ -117,6 +125,7 @@ void ACoastCharacter::EnableVillage()
         Art.Walk = Load(TEXT("Walk"));
         Art.Run = Load(TEXT("Run"));
     }
+    EnableModelComparison();
     const bool bIdleLoaded = DirectionArt.FindChecked(ECoastFacing::South).Idle != nullptr;
     UE_LOG(LogTemp, Display, TEXT("CAL_RAVIO_ACTIVE %s"), bIdleLoaded ? TEXT("yes") : TEXT("no"));
 }
@@ -159,16 +168,14 @@ const AActor* ACoastCharacter::NearbyVillageMarker() const
 
 FText ACoastCharacter::GetVillagePrompt() const
 {
+    if (GetWorld()->GetTimeSeconds() < FlavorUntil) { return FlavorText; }
+    if (IsNearTrail()) { return NSLOCTEXT("CalStory","SignPrompt","E / A   Examinar o poste partido"); }
     if (const ACalResident* Resident = NearbyResident())
     {
         if (const FCalDialogue* Row = ResidentDialogues->FindRow<FCalDialogue>(Resident->GetDialogueId(), TEXT("Interaction"),false))
         {
             return FText::Format(NSLOCTEXT("Cal","Talk","E / A   Conversar com {0}"), Row->Speaker);
         }
-    }
-    if (GetWorld()->GetTimeSeconds() < FlavorUntil)
-    {
-        return FlavorText;
     }
     const AActor* Marker = NearbyVillageMarker();
     if (!Marker)
@@ -239,6 +246,15 @@ bool ACoastCharacter::TryVillageInteraction()
 
 void ACoastCharacter::Interact()
 {
+    if (TacticalTrial) { return; }
+    if (HasMenu()) { ActivateMenuItem(MenuIndex); return; }
+    if (!HasDialogue() && IsNearTrail())
+    {
+        RecordStoryEvent(TEXT("AldeiaConcluida"));
+        FlavorText = NSLOCTEXT("CalStory","ActOneEnd","A marca continua sob a cal. Ivo tinha razão.");
+        FlavorUntil = GetWorld()->GetTimeSeconds() + 6.0;
+        return;
+    }
     if (!TryResidentInteraction() && !TryVillageInteraction())
     {
         OnInteract();
@@ -281,7 +297,9 @@ void ACoastCharacter::CreateInput()
     InputContext->MapKey(RunAction, EKeys::LeftShift);
     InputContext->MapKey(InteractAction, EKeys::E);
     InputContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Bottom);
-    InputContext->MapKey(RunAction, EKeys::Gamepad_LeftThumbstick);
+    GConfig->GetInt(TEXT("Cal.Controls"), TEXT("RunButton"), RunButton, GGameUserSettingsIni);
+    RunButton = FMath::Clamp(RunButton, 0, 2);
+    ApplyRunBinding();
     const auto BindKey = [this](TObjectPtr<UInputAction>& Action, const FKey& Key, EInputActionValueType Type = EInputActionValueType::Boolean)
     {
         Action = NewObject<UInputAction>(this);
@@ -297,6 +315,13 @@ void ACoastCharacter::CreateInput()
     BindKey(SensitivityDownAction, EKeys::Hyphen);
     BindKey(CloseDialogueAction, EKeys::Escape);
     BindKey(LightingAction, EKeys::F6);
+    BindKey(SaveAction, EKeys::F5);
+    BindKey(LoadAction, EKeys::F9);
+    BindKey(RunBindingAction, EKeys::F7);
+    BindKey(ChoiceNextAction, EKeys::Down);
+    BindKey(ChoicePreviousAction, EKeys::Up);
+    InputContext->MapKey(ChoiceNextAction, EKeys::Gamepad_DPad_Down);
+    InputContext->MapKey(ChoicePreviousAction, EKeys::Gamepad_DPad_Up);
     auto* DeadZone = NewObject<UInputModifierDeadZone>(InputContext);
     DeadZone->LowerThreshold = .19f;
     DeadZone->UpperThreshold = .95f;
@@ -306,6 +331,8 @@ void ACoastCharacter::CreateInput()
     InputContext->MapKey(SensitivityUpAction, EKeys::Gamepad_DPad_Right);
     InputContext->MapKey(SensitivityDownAction, EKeys::Gamepad_DPad_Left);
     InputContext->MapKey(CloseDialogueAction, EKeys::Gamepad_FaceButton_Right);
+    InputContext->MapKey(CloseDialogueAction, EKeys::Gamepad_Special_Right);
+    InputContext->MapKey(InteractAction, EKeys::Enter);
 }
 
 void ACoastCharacter::PawnClientRestart()
@@ -357,14 +384,19 @@ void ACoastCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
         Input->BindAction(ResetAction, ETriggerEvent::Started, this, &ACoastCharacter::ResetOrbit);
         Input->BindAction(SensitivityUpAction, ETriggerEvent::Started, this, &ACoastCharacter::IncreaseSensitivity);
         Input->BindAction(SensitivityDownAction, ETriggerEvent::Started, this, &ACoastCharacter::DecreaseSensitivity);
-        Input->BindAction(CloseDialogueAction, ETriggerEvent::Started, this, &ACoastCharacter::CloseDialogue);
+        Input->BindAction(CloseDialogueAction, ETriggerEvent::Started, this, &ACoastCharacter::CancelInput);
         Input->BindAction(LightingAction, ETriggerEvent::Started, this, &ACoastCharacter::CycleLighting);
+        Input->BindAction(ChoiceNextAction, ETriggerEvent::Started, this, &ACoastCharacter::NextChoice);
+        Input->BindAction(ChoicePreviousAction, ETriggerEvent::Started, this, &ACoastCharacter::PreviousChoice);
+        Input->BindAction(SaveAction, ETriggerEvent::Started, this, &ACoastCharacter::SaveFromInput);
+        Input->BindAction(LoadAction, ETriggerEvent::Started, this, &ACoastCharacter::LoadFromInput);
+        Input->BindAction(RunBindingAction, ETriggerEvent::Started, this, &ACoastCharacter::CycleRunBinding);
     }
 }
 
 void ACoastCharacter::Move(const FInputActionValue& Value)
 {
-    if (HasDialogue())
+    if (HasDialogue() || HasMenu() || TacticalTrial)
     {
         return;
     }
@@ -410,9 +442,9 @@ void ACoastCharacter::Tick(float DeltaSeconds)
     LastLocation = Location;
     Delta.Z = 0.0;
 
-    const float Speed = GetVelocity().Size2D();
+    const float Speed = TacticalTrial ? Delta.Size2D() / FMath::Max(DeltaSeconds,.001f) : GetVelocity().Size2D();
     const bool bWalking = Speed > 10.0f && Delta.SizeSquared() > 0.0025;
-    const bool bRunning = bWalking && bRunRequested && Speed > WalkSpeed + 20.0f;
+    const bool bRunning = bWalking && Speed > WalkSpeed + 24.0f;
     const FRotator ViewYaw(0.0, Camera->GetComponentRotation().Yaw, 0.0);
     const APlayerController* Player = Cast<APlayerController>(GetController());
     const double FigureYaw = Player && Player->PlayerCameraManager
@@ -442,10 +474,14 @@ void ACoastCharacter::Tick(float DeltaSeconds)
         IdleTime += DeltaSeconds;
     }
 
+    UpdateComparisonAnimation(FigureYaw,bWalking,bRunning);
     if (bHasTravelHeading)
     {
         const FVector Planar = FRotator(0,FigureYaw,0).UnrotateVector(TravelHeading);
-        Facing = FMath::Abs(Planar.Y) > FMath::Abs(Planar.X)
+
+        const bool bFacingSide = Facing == ECoastFacing::East || Facing == ECoastFacing::West;
+        const double SideThreshold = bFacingSide ? .83 : 1.20;
+        Facing = FMath::Abs(Planar.Y) > FMath::Abs(Planar.X) * SideThreshold
             ? (Planar.Y < 0 ? ECoastFacing::West : ECoastFacing::East)
             : (Planar.X > 0 ? ECoastFacing::North : ECoastFacing::South);
     }
