@@ -7,7 +7,7 @@ public class OFilhoDePaimon : ModuleRules
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         PublicDependencyModuleNames.AddRange(new[]
         {
-            "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "Paper2D",
+            "Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "Paper2D", "NavigationSystem",
         });
     }
 }

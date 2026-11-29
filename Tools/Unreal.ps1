@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Doctor','Build','MovementCheck','PlayMovementCheck','ImportTavern','PlayTavern','ImportCity','PlayCity')]
+    [ValidateSet('Doctor','Build','MovementCheck','PlayMovementCheck','ImportTavern','PlayTavern','ImportCity','PlayCity','ImportPhase3','PackageCity')]
     [string]$Action = 'Doctor',
     [string]$EngineRoot
 )
@@ -53,9 +53,17 @@ if ($Action -eq 'Build') {
     exit $LASTEXITCODE
 }
 
-if ($Action -in @('MovementCheck','ImportTavern','ImportCity')) {
-    $filename = if ($Action -in @('ImportTavern','ImportCity')) { 'import_tavern.py' } else { 'bootstrap_movement_check.py' }
-    if ($Action -eq 'ImportCity') { $env:CAL_BUILD_CITY = '1' }
+if ($Action -eq 'PackageCity') {
+    $uat = Join-Path $EngineRoot 'Engine/Build/BatchFiles/RunUAT.bat'
+    $archive = Join-Path (Split-Path $project -Parent) 'Saved/Builds/Fase3'
+    & $uat BuildCookRun "-project=$project" -platform=Win64 -clientconfig=Development -build -cook -stage -pak -package -archive "-archivedirectory=$archive" '-map=/Game/BecoDaCal/Maps/L_BecoDaCal' -unattended -nop4 -utf8output
+    exit $LASTEXITCODE
+}
+
+if ($Action -in @('MovementCheck','ImportTavern','ImportCity','ImportPhase3')) {
+    $filename = if ($Action -in @('ImportTavern','ImportCity','ImportPhase3')) { 'import_tavern.py' } else { 'bootstrap_movement_check.py' }
+    if ($Action -in @('ImportCity','ImportPhase3')) { $env:CAL_BUILD_CITY = '1' }
+    if ($Action -eq 'ImportPhase3') { $env:CAL_PHASE3 = '1' }
     $script = Join-Path $PSScriptRoot $filename
     $editorCmd = Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
     & $editorCmd $project "-ExecutePythonScript=$script" -Unattended -NoSplash -stdout

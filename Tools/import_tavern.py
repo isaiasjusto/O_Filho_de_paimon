@@ -22,6 +22,10 @@ if BUILD_CITY:
     catalog["Cloth_Indigo"].update(rgb=(.034,.053,.13))
     catalog["Cloth_Linen"].update(rgb=(.48,.37,.24))
     catalog["Gneiss_Wet"].update(roughness=.38, rgb=(.62,.60,.51))
+    if os.environ.get("CAL_PHASE3") == "1":
+        catalog["Oak"].update(rgb=(.48,.47,.45),roughness=.87)
+        catalog["Oak_Worn"].update(rgb=(.72,.66,.57),roughness=.78)
+        catalog["Oak_Madder"].update(rgb=(.55,.32,.28))
 
 
 def task_import(filename, location, name, options=None, factory=None):
@@ -46,9 +50,9 @@ def texture(name):
     return assets.load_asset(folder+"/"+name) or task_import(SOURCE/(name+".png"),folder,name)
 
 
-def make_master(with_texture):
+def make_master(with_texture, wind=False):
     folder = ASSETS+"/Materials"
-    name = "M_SaltPatina" if with_texture else "M_CalDetail"
+    name = "M_CalWindFabric" if wind else "M_SaltPatina" if with_texture else "M_CalDetail"
     existing = assets.load_asset(folder+"/"+name)
     if existing:
         return existing
@@ -80,12 +84,29 @@ def make_master(with_texture):
     material_editor.connect_material_expressions(tint,"",light,"A")
     material_editor.connect_material_expressions(scalar("Glow",0,400),"",light,"B")
     material_editor.connect_material_property(light,"",unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    if wind:
+        position=material_editor.create_material_expression(material,unreal.MaterialExpressionWorldPosition,-790,570)
+        time=material_editor.create_material_expression(material,unreal.MaterialExpressionTime,-790,685)
+        gust=material_editor.create_material_expression(material,unreal.MaterialExpressionCustom,-415,645)
+        wp=unreal.CustomInput()
+        wp.set_editor_property("input_name","WP")
+        clock=unreal.CustomInput()
+        clock.set_editor_property("input_name","T")
+        gust.set_editor_property("inputs",[wp,clock])
+        gust.set_editor_property("output_type",unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        gust.set_editor_property("code","""float a=sin(WP.x*.046+WP.y*.025+T*2.02);
+float b=sin(WP.y*.042+WP.z*.078+T*3.07);
+return float3(a*.45,b*.64,a*.98+b*.37);""")
+        material_editor.connect_material_expressions(position,"",gust,"WP")
+        material_editor.connect_material_expressions(time,"",gust,"T")
+        material_editor.connect_material_property(gust,"",unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
     material_editor.recompile_material(material)
     assets.save_loaded_asset(material,only_if_is_dirty=False)
     return material
 
 
 masters = {False:make_master(False),True:make_master(True)}
+wind_master = make_master(False,wind=True) if BUILD_CITY and os.environ.get("CAL_PHASE3") == "1" else None
 
 
 def instance(name, spec):
@@ -96,7 +117,8 @@ def instance(name, spec):
         result = tool.create_asset(asset_name,folder,unreal.MaterialInstanceConstant,
                                    unreal.MaterialInstanceConstantFactoryNew())
     surface = spec["texture"]
-    material_editor.set_material_instance_parent(result,masters[bool(surface)])
+    parent = wind_master if wind_master and name in ("Cloth_Indigo","Cloth_Linen","Banner_Red") else masters[bool(surface)]
+    material_editor.set_material_instance_parent(result,parent)
     material_editor.set_material_instance_vector_parameter_value(result,"Pigment",
                                                                   unreal.LinearColor(*spec["rgb"],1))
     for key,field in (("Roughness","roughness"),("Metal","metallic"),("Glow","emission")):
@@ -154,7 +176,10 @@ return normalize(float3(.195*cos(u)-.16*cos(v)+.052*cos(f),
 float warp = sin(q.x*.83+sin(q.y*.46))*1.01 + sin(q.y*.35+q.x*.25)*1.62;
 float waves = .52*sin(q.y*2.9+q.x*.37+warp+T*1.45) + .32*sin(q.x*1.88-q.y*1.68 + warp*.7 -T*1.88);
 float near = saturate(1.0-abs(q.y+10.4+sin(q.x*.29)*1.6)*.21) * smoothstep(-17.,-8.,q.x)*(1-smoothstep(19.,22.,q.x));
-float streak = smoothstep(.56,.82,waves+.18*sin(q.y*7.87+q.x*5.24+T*.5))*near;
+float outer = lerp(11.5,22.0,smoothstep(18.,35.,q.x)) + 1.08*sin(q.x*.19)+.53*sin(q.x*.59);
+float coast = (1-smoothstep(.24,2.3,abs(-q.y-outer))) * smoothstep(17.,22.,q.x)*(1-smoothstep(70.,77.,q.x));
+near=max(near,coast*.86);
+float streak = smoothstep(.55,.82,waves+.18*sin(q.y*7.87+q.x*5.24+T*.5))*near;
 float3 water = lerp(float3(.016,.062,.093),float3(.033,.175,.162),near*.78 + waves*.10);
 return lerp(water,float3(.37,.52,.46),streak*.56);""")
         normal.set_editor_property("code","""float2 q = WP.xy*.01;
@@ -178,7 +203,9 @@ instances["Sea"] = animated_sea()
 
 
 def import_mesh(name):
-    if os.environ.get("CAL_REUSE_ASSETS") == "1" or (BUILD_CITY and (SOURCE/(name+".fbx")).is_file()):
+    refresh = os.environ.get("CAL_REBUILD_DISTRICTS") == "1" and (
+        name.startswith("SM_CalDistrict") or name in ("SM_CalStreetExpanded","SM_CalGull","SM_CalTavernInterior"))
+    if not refresh and (os.environ.get("CAL_REUSE_ASSETS") == "1" or (BUILD_CITY and (SOURCE/(name+".fbx")).is_file())):
         current = assets.load_asset(ASSETS+"/Architecture/"+name)
         if current:
             return current
@@ -216,7 +243,7 @@ def import_mesh(name):
 
 tavern = import_mesh("SM_Tavern")
 threshold = import_mesh("SM_TavernThreshold")
-street = import_mesh("SM_CalStreet")
+street = import_mesh("SM_CalStreetExpanded" if BUILD_CITY and os.environ.get("CAL_PHASE3") == "1" else "SM_CalStreet")
 sea_mesh = import_mesh("SM_CalSea")
 
 if assets.does_asset_exist(MAP):
@@ -333,6 +360,9 @@ if BUILD_CITY:
     compose(PROJECT,locate,world,look,place_mesh,import_mesh)
     if os.environ.get("CAL_SKIP_CAST") != "1":
         import_characters(PROJECT,assets,tool,task_import,locate,world)
+    if os.environ.get("CAL_PHASE3") == "1":
+        from import_beco_phase3 import compose_phase3
+        compose_phase3(PROJECT,assets,tool,task_import,locate,world,look,place_mesh,import_mesh)
 
 if not levels.save_current_level():
     raise RuntimeError("Unable to save the tavern review")

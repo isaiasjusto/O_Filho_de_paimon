@@ -1,6 +1,7 @@
 """Model the artisan buildings, civic lane, and walkable tavern interior in metres."""
 import json
 import math
+import sys
 from pathlib import Path
 from random import Random
 
@@ -402,6 +403,26 @@ for x in (-.74,.12,.88):
 for x,z,r in ((1.83,2.43,.23),(2.54,2.43,.18),(3.72,2.43,.20)):
     lathe("Decorative glazed bowl",(x,ry-4.15,z),[(0,r*.65),(.10,r),(.118,r*.96),(.118,r*.79),(.04,r*.58)],
           "Ceramic_Green",inside,14)
+
+if "--phase3" in sys.argv:
+    sys.path.insert(0, str(ROOT/"Tools"))
+    from model_districts import build
+    build(use, box, solid, spar, line, lathe, facade_window, door, mesh)
+    for x,y in ((-2.24,ry+1.19),(2.99,ry+.78),(2.94,ry+3.21)):
+        lathe("Tin platter",(x,y,1.015),[(0,.14),(.035,.23),(.075,.26),(.082,.22)],"Lead",inside,19)
+        lathe("Baked fish or open bread",(x+.01,y+.01,1.088),[(0,.098),(.040,.147),(.091,.092),(.11,.01)],
+              "Roof_Russet",inside,11)
+    for k in range(11):
+        y=ry-1.19+k*.44
+        for side in (-1,1):
+            x=side*.64
+            solid("Tavern rug embroidery",[(x-.054,y,.05),(x,y-.08,.05),(x+.054,y,.05),(x,y+.08,.05)],
+                  (0,0,.009),"Rope_Hemp",inside,.003)
+    for j in range(10):
+        x=3.13+j*.15
+        z=2.47+.045*math.sin(j*.8)
+        solid("Heavy gathered hearth curtain",[(x,ry-4.44,z+.56),(x+.164,ry-4.43,z+.53),
+              (x+.126,ry-4.23,z),(x+.018,ry-4.24,z+.032)],(0,.017,0),"Cloth_Indigo",inside,.011)
 
 for name, owner in owners.items():
     bpy.ops.object.select_all(action="DESELECT")

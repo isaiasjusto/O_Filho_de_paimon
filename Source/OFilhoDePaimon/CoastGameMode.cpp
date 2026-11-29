@@ -11,6 +11,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Misc/Paths.h"
+#include "Sound/SoundBase.h"
 #include "TimerManager.h"
 
 ACoastGameMode::ACoastGameMode()
@@ -49,6 +50,15 @@ void ACoastGameMode::StartPlay()
     if (Character && bCity)
     {
         Character->EnableVillage();
+        int32 Light = 1;
+        FParse::Value(FCommandLine::Get(),TEXT("CalLight="),Light);
+        ApplyVillageLighting(Light-1);
+        const auto Sound = [](const TCHAR* Name)
+        {
+            const FString Path = FString::Printf(TEXT("/Game/BecoDaCal/Audio/%s.%s"),Name,Name);
+            return LoadObject<USoundBase>(nullptr,*Path);
+        };
+        Character->SetFootstepSounds(Sound(TEXT("StepStone")),Sound(TEXT("StepWood")));
     }
     else if (Character)
     {
@@ -63,6 +73,23 @@ void ACoastGameMode::StartPlay()
         }
     }
 
+    if (bCity && FParse::Param(FCommandLine::Get(),TEXT("CalTourShots")))
+    {
+        SchedulePhase3Shots();
+        return;
+    }
+    if (bCity && FParse::Param(FCommandLine::Get(),TEXT("CalOrbitAudit")))
+    {
+        bOrbitAudit = true;
+        SetActorTickEnabled(true);
+        return;
+    }
+    if (bCity && FParse::Param(FCommandLine::Get(),TEXT("CalBenchmark")))
+    {
+        bBenchmark = true;
+        SetActorTickEnabled(true);
+        return;
+    }
     int32 Frames = 0;
     if (FParse::Value(FCommandLine::Get(), TEXT("CalReviewWalkFrames="), Frames))
     {
@@ -88,9 +115,17 @@ void ACoastGameMode::StartPlay()
             }
             Track = EReviewTrack::Coast;
         }
-        WalkFrameCount = FMath::Clamp(Frames, 1, 288);
-        const FString Folder = Track == EReviewTrack::Tavern ? TEXT("CityTavern")
-            : Track == EReviewTrack::Coast ? TEXT("CityCoast") : bCity ? TEXT("CityWalk") : TEXT("CalWalk");
+        if (bCity && View == TEXT("Orbit")) { Track = EReviewTrack::Orbit; }
+        if (bCity && View == TEXT("Dialogue")) { Track = EReviewTrack::Dialogue; }
+        if (bCity && View == TEXT("Tour")) { Track = EReviewTrack::Tour; }
+        WalkFrameCount = FMath::Clamp(Frames, 1, 1440);
+        bReviewDry = FParse::Param(FCommandLine::Get(),TEXT("CalDry"));
+        const bool bPhase3 = FParse::Param(FCommandLine::Get(),TEXT("CalPhase3"));
+        const FString Folder = Track == EReviewTrack::Tavern ? (bPhase3 ? TEXT("Phase3Tavern") : TEXT("CityTavern"))
+            : Track == EReviewTrack::Coast ? TEXT("CityCoast")
+            : Track == EReviewTrack::Orbit ? TEXT("Phase3Orbit")
+            : Track == EReviewTrack::Dialogue ? TEXT("Phase3Dialogue")
+            : Track == EReviewTrack::Tour ? TEXT("Phase3Tour") : bCity ? TEXT("CityWalk") : TEXT("CalWalk");
         WalkDirectory = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Screenshots") / Folder);
         IFileManager::Get().MakeDirectory(*WalkDirectory, true);
         GetWorldTimerManager().SetTimer(ReviewTimer, [this, Weak = TWeakObjectPtr<ACoastCharacter>(Character)]()
@@ -139,6 +174,12 @@ void ACoastGameMode::StartPlay()
 void ACoastGameMode::StartRecording(ACoastCharacter& Character)
 {
     WalkStart = Character.GetActorLocation();
+    TourPrevious=WalkStart;
+    PreviousOrbitYaw = Character.GetOrbitYaw();
+    if (Track == EReviewTrack::Tour)
+    {
+        Character.StartRun();
+    }
     SetActorTickEnabled(true);
 }
 
@@ -195,6 +236,16 @@ void ACoastGameMode::Tick(float DeltaSeconds)
         RequestEngineExit(TEXT("Cal walk pawn missing"));
         return;
     }
+    if (bOrbitAudit)
+    {
+        AdvanceOrbitAudit(*Pawn);
+        return;
+    }
+    if (bBenchmark)
+    {
+        AdvanceBenchmark(*Pawn);
+        return;
+    }
     if (FScreenshotRequest::IsScreenshotRequested())
     {
         return;
@@ -208,6 +259,18 @@ void ACoastGameMode::Tick(float DeltaSeconds)
         {
             UE_LOG(LogTemp, Display, TEXT("CAL_TAVERN_ROUND_TRIP %s"),
                 bReviewEntered && bReviewExited ? TEXT("yes") : TEXT("no"));
+        }
+        if (Track == EReviewTrack::Orbit)
+        {
+            UE_LOG(LogTemp,Display,TEXT("CAL_ORBIT degrees=%.1f collision_frames=%d"),OrbitDegrees,ObstructionFrames);
+        }
+        if (Track == EReviewTrack::Dialogue)
+        {
+            UE_LOG(LogTemp,Display,TEXT("CAL_DIALOGUES shown=%d"),DialoguesShown);
+        }
+        if (Track == EReviewTrack::Tour)
+        {
+            UE_LOG(LogTemp,Display,TEXT("CAL_TOUR_END waypoints=%d distance_m=%.2f"),WalkLeg,TourDistance*.01f);
         }
         RequestEngineExit(TEXT("Cal walk capture complete"));
         return;
@@ -233,6 +296,10 @@ void ACoastGameMode::Tick(float DeltaSeconds)
         }
     }
 
+    AdvancePhase3Review(*Pawn);
     const FString Frame = FString::Printf(TEXT("Frame_%04d.png"), ++CapturedWalkFrames);
-    FScreenshotRequest::RequestScreenshot(WalkDirectory / Frame, false, false);
+    if (!bReviewDry)
+    {
+        FScreenshotRequest::RequestScreenshot(WalkDirectory / Frame, Track == EReviewTrack::Dialogue, false);
+    }
 }

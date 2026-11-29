@@ -1,4 +1,10 @@
 #include "CoastCharacter.h"
+#include "CalOrbitArm.h"
+#include "CalDialogue.h"
+#include "CalResident.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Sound/SoundBase.h"
 
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
@@ -39,7 +45,7 @@ ACoastCharacter::ACoastCharacter()
     Figure->SetCastShadow(true);
     Figure->Stop();
 
-    CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
+    CameraBoom = CreateDefaultSubobject<UCalOrbitArm>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);
     CameraBoom->SetUsingAbsoluteRotation(true);
     CameraBoom->SetRelativeRotation(FRotator(-28.0, -35.0, 0.0));
@@ -54,10 +60,12 @@ ACoastCharacter::ACoastCharacter()
 
 void ACoastCharacter::ConfigureHarborCamera()
 {
-    CameraBoom->SetRelativeRotation(FRotator(-18.0, 70.0, 0.0));
+    SetOrbitPreset(-18.0f,70.0f,1130.0f);
     CameraBoom->TargetArmLength = 1130.0f;
     CameraBoom->TargetOffset = FVector(0.0, 0.0, 101.0);
-    CameraBoom->bDoCollisionTest = false;
+    CameraBoom->bDoCollisionTest = true;
+    CameraBoom->ProbeChannel = ECC_Camera;
+    CameraBoom->ProbeSize = 15.0f;
     Figure->SetLightingChannels(true, false, false);
     Camera->SetFieldOfView(48.0f);
     Camera->PostProcessBlendWeight = 0.0f;
@@ -65,7 +73,7 @@ void ACoastCharacter::ConfigureHarborCamera()
 
 void ACoastCharacter::ConfigureRoomCamera()
 {
-    CameraBoom->SetRelativeRotation(FRotator(-31.0, 106.0, 0.0));
+    SetOrbitPreset(-31.0f,106.0f,929.0f);
     CameraBoom->TargetArmLength = 929.0f;
     CameraBoom->TargetOffset = FVector(0.0, 0.0, 128.0);
     Figure->SetLightingChannels(false, true, false);
@@ -78,6 +86,9 @@ void ACoastCharacter::ConfigureRoomCamera()
 void ACoastCharacter::EnableVillage()
 {
     bVillageEnabled = true;
+    GConfig->GetFloat(TEXT("Cal.Camera"), TEXT("Sensitivity"), OrbitSensitivity, GGameUserSettingsIni);
+    OrbitSensitivity = FMath::Clamp(OrbitSensitivity,.35f,2.5f);
+    ResidentDialogues = LoadObject<UDataTable>(nullptr,TEXT("/Game/BecoDaCal/Characters/DT_Moradores.DT_Moradores"));
     const FName MarkerTags[] = {TEXT("CalTavernDoor"), TEXT("CalTavernOutside"), TEXT("CalTavernInside"),
         TEXT("CalTavernExit"), TEXT("CalSaltDoor"), TEXT("CalNetDoor")};
     for (TActorIterator<AActor> Marker(GetWorld()); Marker; ++Marker)
@@ -148,6 +159,13 @@ const AActor* ACoastCharacter::NearbyVillageMarker() const
 
 FText ACoastCharacter::GetVillagePrompt() const
 {
+    if (const ACalResident* Resident = NearbyResident())
+    {
+        if (const FCalDialogue* Row = ResidentDialogues->FindRow<FCalDialogue>(Resident->GetDialogueId(), TEXT("Interaction"),false))
+        {
+            return FText::Format(NSLOCTEXT("Cal","Talk","E / A   Conversar com {0}"), Row->Speaker);
+        }
+    }
     if (GetWorld()->GetTimeSeconds() < FlavorUntil)
     {
         return FlavorText;
@@ -221,7 +239,7 @@ bool ACoastCharacter::TryVillageInteraction()
 
 void ACoastCharacter::Interact()
 {
-    if (!TryVillageInteraction())
+    if (!TryResidentInteraction() && !TryVillageInteraction())
     {
         OnInteract();
     }
@@ -262,6 +280,32 @@ void ACoastCharacter::CreateInput()
     InputContext->MapKey(MoveAction, EKeys::Gamepad_Left2D);
     InputContext->MapKey(RunAction, EKeys::LeftShift);
     InputContext->MapKey(InteractAction, EKeys::E);
+    InputContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Bottom);
+    InputContext->MapKey(RunAction, EKeys::Gamepad_LeftThumbstick);
+    const auto BindKey = [this](TObjectPtr<UInputAction>& Action, const FKey& Key, EInputActionValueType Type = EInputActionValueType::Boolean)
+    {
+        Action = NewObject<UInputAction>(this);
+        Action->ValueType = Type;
+        InputContext->MapKey(Action, Key);
+    };
+    BindKey(MouseLookAction, EKeys::Mouse2D, EInputActionValueType::Axis2D);
+    BindKey(StickLookAction, EKeys::Gamepad_Right2D, EInputActionValueType::Axis2D);
+    BindKey(OrbitHoldAction, EKeys::RightMouseButton);
+    BindKey(ZoomAction, EKeys::MouseWheelAxis, EInputActionValueType::Axis1D);
+    BindKey(ResetAction, EKeys::Home);
+    BindKey(SensitivityUpAction, EKeys::Equals);
+    BindKey(SensitivityDownAction, EKeys::Hyphen);
+    BindKey(CloseDialogueAction, EKeys::Escape);
+    BindKey(LightingAction, EKeys::F6);
+    auto* DeadZone = NewObject<UInputModifierDeadZone>(InputContext);
+    DeadZone->LowerThreshold = .19f;
+    DeadZone->UpperThreshold = .95f;
+    StickLookAction->Modifiers.Add(DeadZone);
+    InputContext->MapKey(ResetAction, EKeys::MiddleMouseButton);
+    InputContext->MapKey(ResetAction, EKeys::Gamepad_RightThumbstick);
+    InputContext->MapKey(SensitivityUpAction, EKeys::Gamepad_DPad_Right);
+    InputContext->MapKey(SensitivityDownAction, EKeys::Gamepad_DPad_Left);
+    InputContext->MapKey(CloseDialogueAction, EKeys::Gamepad_FaceButton_Right);
 }
 
 void ACoastCharacter::PawnClientRestart()
@@ -287,6 +331,8 @@ void ACoastCharacter::UnPossessed()
             Input->RemoveMappingContext(InputContext);
         }
     }
+    CloseDialogue();
+    bMouseOrbit = false;
     StopRun();
     Super::UnPossessed();
 }
@@ -302,11 +348,26 @@ void ACoastCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComp
         Input->BindAction(RunAction, ETriggerEvent::Completed, this, &ACoastCharacter::StopRun);
         Input->BindAction(RunAction, ETriggerEvent::Canceled, this, &ACoastCharacter::StopRun);
         Input->BindAction(InteractAction, ETriggerEvent::Started, this, &ACoastCharacter::Interact);
+        Input->BindAction(MouseLookAction, ETriggerEvent::Triggered, this, &ACoastCharacter::MouseOrbit);
+        Input->BindAction(StickLookAction, ETriggerEvent::Triggered, this, &ACoastCharacter::StickOrbit);
+        Input->BindAction(OrbitHoldAction, ETriggerEvent::Started, this, &ACoastCharacter::StartMouseOrbit);
+        Input->BindAction(OrbitHoldAction, ETriggerEvent::Canceled, this, &ACoastCharacter::StopMouseOrbit);
+        Input->BindAction(OrbitHoldAction, ETriggerEvent::Completed, this, &ACoastCharacter::StopMouseOrbit);
+        Input->BindAction(ZoomAction, ETriggerEvent::Triggered, this, &ACoastCharacter::OrbitZoom);
+        Input->BindAction(ResetAction, ETriggerEvent::Started, this, &ACoastCharacter::ResetOrbit);
+        Input->BindAction(SensitivityUpAction, ETriggerEvent::Started, this, &ACoastCharacter::IncreaseSensitivity);
+        Input->BindAction(SensitivityDownAction, ETriggerEvent::Started, this, &ACoastCharacter::DecreaseSensitivity);
+        Input->BindAction(CloseDialogueAction, ETriggerEvent::Started, this, &ACoastCharacter::CloseDialogue);
+        Input->BindAction(LightingAction, ETriggerEvent::Started, this, &ACoastCharacter::CycleLighting);
     }
 }
 
 void ACoastCharacter::Move(const FInputActionValue& Value)
 {
+    if (HasDialogue())
+    {
+        return;
+    }
     FVector2D Axis = Value.Get<FVector2D>();
     if (Axis.SizeSquared() > 1.0) { Axis.Normalize(); }
     const FRotator ViewYaw(0.0, Camera->GetComponentRotation().Yaw, 0.0);
@@ -329,6 +390,7 @@ void ACoastCharacter::StopRun()
 void ACoastCharacter::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    UpdateOrbit(DeltaSeconds);
 
     const FVector Location = GetActorLocation();
     if (bVillageEnabled && !bInsideTavern && Location.Z < -270.0)
@@ -359,10 +421,18 @@ void ACoastCharacter::Tick(float DeltaSeconds)
 
     if (bWalking)
     {
-        const FVector Planar = ViewYaw.UnrotateVector(Delta);
-        Facing = FMath::Abs(Planar.Y) > FMath::Abs(Planar.X)
-            ? (Planar.Y < 0 ? ECoastFacing::West : ECoastFacing::East)
-            : (Planar.X > 0 ? ECoastFacing::North : ECoastFacing::South);
+        TravelHeading = Delta.GetSafeNormal();
+        bHasTravelHeading = true;
+        FootstepTravel += Delta.Size();
+        const float FootSpacing = bRunning ? 68.0f : 49.0f;
+        if (FootstepTravel >= FootSpacing)
+        {
+            FootstepTravel = FMath::Fmod(FootstepTravel, FootSpacing);
+            if (USoundBase* Sound = bInsideTavern ? WoodStep.Get() : StoneStep.Get())
+            {
+                UGameplayStatics::PlaySoundAtLocation(this,Sound,Location,.43f,FMath::FRandRange(.90f,1.12f));
+            }
+        }
         const float Stride = FMath::Max(1.0f, bRunning ? RunStrideCentimeters : WalkStrideCentimeters);
         StridePhase = FMath::Frac(StridePhase + Delta.Size2D() / Stride);
         IdleTime = 0.0f;
@@ -372,6 +442,13 @@ void ACoastCharacter::Tick(float DeltaSeconds)
         IdleTime += DeltaSeconds;
     }
 
+    if (bHasTravelHeading)
+    {
+        const FVector Planar = FRotator(0,FigureYaw,0).UnrotateVector(TravelHeading);
+        Facing = FMath::Abs(Planar.Y) > FMath::Abs(Planar.X)
+            ? (Planar.Y < 0 ? ECoastFacing::West : ECoastFacing::East)
+            : (Planar.X > 0 ? ECoastFacing::North : ECoastFacing::South);
+    }
     const FCoastDirectionArt* Art = DirectionArt.Find(Facing);
     if (!Art)
     {

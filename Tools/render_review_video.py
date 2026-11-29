@@ -10,6 +10,10 @@ tracks = {
     "CityWalk":"Exploracao",
     "CityTavern":"Entrada_e_saida_da_taverna",
     "CityCoast":"Luz_e_atmosfera",
+    "Phase3Orbit":"Camera_360",
+    "Phase3Dialogue":"Conversas",
+    "Phase3Tour":"Percurso_da_aldeia",
+    "Phase3Tavern":"Entrada_e_saida_da_taverna",
 }
 track = sys.argv[sys.argv.index("--")+1] if "--" in sys.argv else "CalWalk"
 if track not in tracks and track != "CalWalk":
@@ -43,7 +47,7 @@ scene.render.ffmpeg.codec = "H264"
 scene.render.ffmpeg.constant_rate_factor = "HIGH"
 scene.render.ffmpeg.audio_codec = "NONE"
 scene.render.use_file_extension = False
-output = (project / "Art/Beco/Evidence" / (tracks[track]+".mp4")) if track in tracks else (
+output = (project / ("Art/Beco/Fase3" if track.startswith("Phase3") else "Art/Beco/Evidence") / (tracks[track]+".mp4")) if track in tracks else (
     project / "Art/Tavern/Evidence/Travessia_Unreal.mp4")
 output.parent.mkdir(parents=True, exist_ok=True)
 scene.render.filepath = str(output)

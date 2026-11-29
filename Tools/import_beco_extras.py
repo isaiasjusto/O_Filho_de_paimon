@@ -115,7 +115,12 @@ def character_material(assets, tool, folder, texture):
     if not graph.connect_material_expressions(scale,"",eye,""):
         raise RuntimeError("Unable to connect the exposure compensation of the sprite")
     graph.connect_material_property(sample,"A",unreal.MaterialProperty.MP_OPACITY_MASK)
-    graph.connect_material_property(sample,"RGB",unreal.MaterialProperty.MP_BASE_COLOR)
+    vertex = graph.create_material_expression(material,unreal.MaterialExpressionVertexColor,-590,-310)
+    tint = graph.create_material_expression(material,unreal.MaterialExpressionMultiply,-382,-110)
+    graph.connect_material_expressions(sample,"RGB",tint,"A")
+    graph.connect_material_expressions(vertex,"RGB",tint,"B")
+    graph.connect_material_expressions(tint,"",scale,"A")
+    graph.connect_material_property(tint,"",unreal.MaterialProperty.MP_BASE_COLOR)
     graph.connect_material_property(eye,"",unreal.MaterialProperty.MP_EMISSIVE_COLOR)
     roughness=graph.create_material_expression(material,unreal.MaterialExpressionConstant,-156,275)
     roughness.set_editor_property("r",.91)

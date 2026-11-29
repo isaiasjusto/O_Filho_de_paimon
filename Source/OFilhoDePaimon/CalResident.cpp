@@ -5,6 +5,8 @@
 #include "GameFramework/PlayerController.h"
 #include "PaperFlipbook.h"
 #include "PaperFlipbookComponent.h"
+#include "NavigationSystem.h"
+#include "NavigationPath.h"
 
 ACalResident::ACalResident()
 {
@@ -40,15 +42,36 @@ void ACalResident::Tick(float DeltaSeconds)
     const float PlayerDistance = FVector::Dist2D(Player, Current);
     const FVector Goal = bCompanion ? Player - CameraYaw.Vector() * 68.0 - Right * 65.0
         : (Home + (bReturning ? FVector::ZeroVector : RouteOffset));
+    const double Now = GetWorld()->GetTimeSeconds();
+    if (!bCompanion && !RouteOffset.IsNearlyZero() && PlayerDistance < 4500.0 &&
+        (bPathReturning != bReturning || (RoutePath.IsEmpty() && Now >= NextPathCheck)))
+    {
+        bPathReturning = bReturning;
+        NextPathCheck = Now+3.0;
+        RoutePath.Reset();
+        RoutePathStep = 0;
+        UNavigationPath* Path = UNavigationSystemV1::FindPathToLocationSynchronously(GetWorld(),Current,Goal);
+        if (Path && Path->IsValid() && !Path->IsPartial() && Path->PathPoints.Num()>1)
+        {
+            RoutePath=Path->PathPoints;
+            RoutePathStep=1;
+            UE_LOG(LogTemp,Verbose,TEXT("CAL_NPC_NAV %s %d"),*DialogueId.ToString(),RoutePath.Num());
+        }
+    }
+    while (RoutePath.IsValidIndex(RoutePathStep) &&
+        FVector::DistSquared2D(Current,RoutePath[RoutePathStep])<FMath::Square(30.0))
+    {
+        ++RoutePathStep;
+    }
 
-    FVector Direction = Goal - Current;
+    FVector Direction = (RoutePath.IsValidIndex(RoutePathStep) ? RoutePath[RoutePathStep] : Goal) - Current;
     Direction.Z = 0;
     const float Distance = Direction.Size();
     const bool bFollowing = bCompanion && PlayerDistance > 147.0f && PlayerDistance < 2200.0f;
     const bool bOnRoute = !bCompanion && !RouteOffset.IsNearlyZero() && PlayerDistance > 105.0f;
     Pause = FMath::Max(0.0f, Pause - DeltaSeconds);
     float Step = 0.0f;
-    if ((bFollowing || bOnRoute) && Pause <= 0.0f)
+    if (!bConversing && (bFollowing || bOnRoute) && Pause <= 0.0f)
     {
         if (Distance < 16.0f && bOnRoute)
         {
