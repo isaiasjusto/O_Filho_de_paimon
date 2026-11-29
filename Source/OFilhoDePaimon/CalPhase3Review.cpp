@@ -51,13 +51,13 @@ const FVisitPoint Tour[] = {
 struct FBenchSite { const TCHAR* Name; FVector PawnPosition; };
 const FBenchSite OrbitSites[] = {
     {TEXT("Beco"),{60,-668,115}}, {TEXT("Alameda"),{648,-130,127}},
-    {TEXT("Praca"),{3150,-968,110}}, {TEXT("Porto"),{3140,-1896,100}},
+    {TEXT("Praca"),{3150,-968,110}}, {TEXT("Porto"),{2935,-2275,126}},
     {TEXT("Residencial"),{4190,-1390,110}}, {TEXT("Degraus"),{5510,-1670,122}},
     {TEXT("Taverna"),{0,-465,120}}
 };
 const FBenchSite Bench[] = {
     {TEXT("Beco"),{60,-668,115}}, {TEXT("Praca"),{3150,-968,110}},
-    {TEXT("Porto"),{3140,-1896,100}}, {TEXT("Residencial"),{4190,-1390,110}},
+    {TEXT("Porto"),{2935,-2275,126}}, {TEXT("Residencial"),{4190,-1390,110}},
     {TEXT("Capela"),{5495,-1470,100}}
 };
 }
@@ -253,7 +253,10 @@ void ACoastGameMode::AdvanceBenchmark(ACoastCharacter& Character)
     const double Now = FPlatformTime::Seconds();
     if (BenchmarkTime == 0.0)
     {
-        Character.TeleportTo(Bench[BenchIndex].PawnPosition,Character.GetActorRotation());
+        if (!Character.TeleportTo(Bench[BenchIndex].PawnPosition,Character.GetActorRotation()))
+        {
+            UE_LOG(LogTemp,Warning,TEXT("CAL_BENCH_PLACEMENT %s failed"),Bench[BenchIndex].Name);
+        }
         Character.GetCharacterMovement()->StopMovementImmediately();
         Character.bHasLastLocation = false;
         BenchmarkTime=Now;

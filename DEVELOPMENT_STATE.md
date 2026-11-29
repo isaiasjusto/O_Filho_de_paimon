@@ -1,5 +1,15 @@
 # O Filho de Paimon · Unreal Engine
 
+## 28/11/2026 — Fase 3 da Aldeia Costeira
+
+- **Ponto de partida** · A direção anterior foi aprovada. O checkpoint Git 4cb5706 guarda a primeira aldeia jogável.
+- **Cidade** · Sete regiões conectadas somam 27 construções principais. A praça, o porto, o bairro residencial, a capela e o caminho de saída se ligam ao Beco e à entrada. A taverna continua visitável e recebeu mais adereços, tecido e brasas.
+- **Exploração e narrativa** · Câmera orbital de 360° com zoom, recentragem, colisão e recorte localizado de telhados e paredes internas. Rávio e Ivo preservam a pixel art. A rotina dos moradores usa NavMesh. Há 21 diálogos em português sobre a vida na aldeia e os Sete, além de áudio original para a praça, o porto, a taverna e os passos.
+- **Luz e desempenho** · F6 alterna tarde costeira, dia melancólico e entardecer sombrio. A é a configuração inicial. As cinco áreas amostradas ficaram entre 80,17 e 90,92 FPS médios em 1080p com escala de 100% na RTX 5060. O modo TSR de 88% atingiu 86,15 a 96,16 FPS médios e reduziu o pico amostrado de VRAM de 4.722 para 4.517 MiB.
+- **Evidências** · [Capturas e vídeos da Fase 3](Art/Beco/Fase3/README.md) e [relatório de validação](Art/Beco/Fase3/VALIDACAO.md). A órbita foi auditada em sete locais e o percurso físico totalizou 138,05 m. A inspeção manual dos controles e a aprovação artística da expansão seguem em aberto. A taverna é o interior visitável. O prólogo aguarda a aprovação da cidade.
+
+
+
 ## 28/11/2026 — Primeira aldeia jogável na Unreal
 
 - **Direção artística** · A taverna anterior foi aprovada pelo usuário como padrão-base provisório. Sua geometria foi incorporada à aldeia. A Casa do Sal, a Oficina de Redes e o salão tiveram materialização própria em Blender, com a mesma paleta de madeira, pedra e cal. A rua inclui uma praça comercial, um beco com desnível, a orla e um desembarcadouro.

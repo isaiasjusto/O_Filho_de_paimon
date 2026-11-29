@@ -50,9 +50,25 @@ def texture(name):
     return assets.load_asset(folder+"/"+name) or task_import(SOURCE/(name+".png"),folder,name)
 
 
-def make_master(with_texture, wind=False):
+def cutaway_parameters():
     folder = ASSETS+"/Materials"
-    name = "M_CalWindFabric" if wind else "M_SaltPatina" if with_texture else "M_CalDetail"
+    name = "MPC_CalOcclusion"
+    parameters = assets.load_asset(folder+"/"+name)
+    if not parameters:
+        parameters=tool.create_asset(name,folder,unreal.MaterialParameterCollection,
+                                     unreal.MaterialParameterCollectionFactoryNew())
+        vector=unreal.CollectionVectorParameter()
+        vector.set_editor_property("parameter_name","Cutaway")
+        vector.set_editor_property("default_value",unreal.LinearColor(0.,0.,0.,0.))
+        parameters.set_editor_property("vector_parameters",[vector])
+        assets.save_loaded_asset(parameters,only_if_is_dirty=False)
+    return parameters
+
+
+def make_master(with_texture, wind=False, cutaway=None):
+    folder = ASSETS+"/Materials"
+    name = ("M_Cal"+cutaway+"Cutaway") if cutaway else (
+        "M_CalWindFabric" if wind else "M_SaltPatina" if with_texture else "M_CalDetail")
     existing = assets.load_asset(folder+"/"+name)
     if existing:
         return existing
@@ -100,16 +116,41 @@ return float3(a*.45,b*.64,a*.98+b*.37);""")
         material_editor.connect_material_expressions(position,"",gust,"WP")
         material_editor.connect_material_expressions(time,"",gust,"T")
         material_editor.connect_material_property(gust,"",unreal.MaterialProperty.MP_WORLD_POSITION_OFFSET)
+    if cutaway:
+        material.set_editor_property("blend_mode",unreal.BlendMode.BLEND_MASKED)
+        collection=material_editor.create_material_expression(material,unreal.MaterialExpressionCollectionParameter,-810,610)
+        collection.set_editor_property("collection",cutaway_parameters())
+        collection.set_editor_property("parameter_name","Cutaway")
+        position=material_editor.create_material_expression(material,unreal.MaterialExpressionWorldPosition,-810,510)
+        opacity=material_editor.create_material_expression(material,unreal.MaterialExpressionCustom,-370,525)
+        wp=unreal.CustomInput()
+        wp.set_editor_property("input_name","WP")
+        focus=unreal.CustomInput()
+        focus.set_editor_property("input_name","Focus")
+        opacity.set_editor_property("inputs",[wp,focus])
+        opacity.set_editor_property("output_type",unreal.CustomMaterialOutputType.CMOT_FLOAT1)
+        guard="if (Focus.x > -30000.) return 1.0;" if cutaway=="Wall" else ""
+        opacity.set_editor_property("code",guard+"""if (Focus.w < 1.0) return 1.0;
+float3 cell = floor(WP.xyz*.37);
+float ripple = frac(sin(dot(cell,float3(19.187,74.31,31.63)))*27467.7);
+float d = distance(WP.xyz,Focus.xyz);
+return saturate((d-Focus.w*.44)/(Focus.w*.56)) - (ripple-.5)*.55;""")
+        material_editor.connect_material_expressions(position,"",opacity,"WP")
+        material_editor.connect_material_expressions(collection,"",opacity,"Focus")
+        material_editor.connect_material_property(opacity,"",unreal.MaterialProperty.MP_OPACITY_MASK)
     material_editor.recompile_material(material)
     assets.save_loaded_asset(material,only_if_is_dirty=False)
     return material
 
 
 masters = {False:make_master(False),True:make_master(True)}
-wind_master = make_master(False,wind=True) if BUILD_CITY and os.environ.get("CAL_PHASE3") == "1" else None
+PHASE3 = BUILD_CITY and os.environ.get("CAL_PHASE3") == "1"
+wind_master = make_master(False,wind=True) if PHASE3 else None
+roof_master = make_master(True,cutaway="Roof") if PHASE3 else None
+wall_master = make_master(True,cutaway="Wall") if PHASE3 else None
 
 
-def instance(name, spec):
+def instance(name, spec, parent_override=None):
     folder = ASSETS+("/Materials/CityInstances" if BUILD_CITY else "/Materials/Instances")
     asset_name = "MI_"+name
     result = assets.load_asset(folder+"/"+asset_name)
@@ -117,8 +158,13 @@ def instance(name, spec):
         result = tool.create_asset(asset_name,folder,unreal.MaterialInstanceConstant,
                                    unreal.MaterialInstanceConstantFactoryNew())
     surface = spec["texture"]
-    parent = wind_master if wind_master and name in ("Cloth_Indigo","Cloth_Linen","Banner_Red") else masters[bool(surface)]
-    material_editor.set_material_instance_parent(result,parent)
+    parent=masters[bool(surface)]
+    if PHASE3:
+        if name in ("Cloth_Indigo","Cloth_Linen","Banner_Red"):
+            parent=wind_master
+        elif surface=="T_Slate":
+            parent=roof_master
+    material_editor.set_material_instance_parent(result,parent_override or parent)
     material_editor.set_material_instance_vector_parameter_value(result,"Pigment",
                                                                   unreal.LinearColor(*spec["rgb"],1))
     for key,field in (("Roughness","roughness"),("Metal","metallic"),("Glow","emission")):
@@ -200,11 +246,15 @@ return normalize(float3(.07*cos(v)+.034*sin(q.x*4.8+q.y*7.6+T*1.3),a,1));""")
 
 instances = {name:instance(name, spec) for name,spec in catalog.items() if name != 'Sea'}
 instances["Sea"] = animated_sea()
+if wall_master:
+    for finish in ("Lime","Lime_Damp"):
+        instances["Interior_"+finish]=instance("Interior_"+finish,catalog[finish],wall_master)
 
 
 def import_mesh(name):
     refresh = os.environ.get("CAL_REBUILD_DISTRICTS") == "1" and (
-        name.startswith("SM_CalDistrict") or name in ("SM_CalStreetExpanded","SM_CalGull","SM_CalTavernInterior"))
+        name.startswith("SM_CalDistrict") or name in ("SM_CalCoastline","SM_CalGull","SM_CalTavernInterior"))
+    refresh = refresh or (name=="SM_CalCoastline" and os.environ.get("CAL_REFRESH_STREET")=="1")
     if not refresh and (os.environ.get("CAL_REUSE_ASSETS") == "1" or (BUILD_CITY and (SOURCE/(name+".fbx")).is_file())):
         current = assets.load_asset(ASSETS+"/Architecture/"+name)
         if current:
@@ -243,7 +293,7 @@ def import_mesh(name):
 
 tavern = import_mesh("SM_Tavern")
 threshold = import_mesh("SM_TavernThreshold")
-street = import_mesh("SM_CalStreetExpanded" if BUILD_CITY and os.environ.get("CAL_PHASE3") == "1" else "SM_CalStreet")
+street = import_mesh("SM_CalCoastline" if BUILD_CITY and os.environ.get("CAL_PHASE3") == "1" else "SM_CalStreet")
 sea_mesh = import_mesh("SM_CalSea")
 
 if assets.does_asset_exist(MAP):
@@ -282,7 +332,9 @@ def place_mesh(label,mesh, collision="BlockAll"):
             slot_name=str(slot.get_editor_property("material_slot_name"))
         if slot_name not in instances:
             raise RuntimeError(f"{label}: unmatched material slot {slot_name}")
-        component.set_material(index,instances[slot_name])
+        interior_slot="Interior_"+slot_name
+        material = instances[interior_slot] if mesh.get_name()=="SM_CalTavernInterior" and interior_slot in instances else instances[slot_name]
+        component.set_material(index,material)
     component.set_collision_profile_name(collision)
     return actor
 

@@ -22,14 +22,18 @@ def compose_phase3(project, assets, tools, task_import, locate, world, look, pla
 
     mesh_tools=unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
     for name in ("SM_CalDistrictTerrain","SM_CalDistrictPort","SM_CalDistrictUpper","SM_CalDistrictSquare",
-                 "SM_CalDistrictWest","SM_CalStreetExpanded","SM_Tavern","SM_TavernThreshold"):
+                 "SM_CalDistrictWest","SM_CalCoastline","SM_Tavern","SM_TavernThreshold"):
         mesh=assets.load_asset("/Game/BecoDaCal/Architecture/"+name)
         config=mesh_tools.get_nanite_settings(mesh)
-        if not config.get_editor_property("enabled"):
-            config.set_editor_property("enabled",True)
+        dense_landscape = name in ("SM_CalDistrictTerrain","SM_CalCoastline")
+        preservation = unreal.NaniteShapePreservation.PRESERVE_AREA if dense_landscape else unreal.NaniteShapePreservation.NONE
+        if config.get_editor_property("enabled") != dense_landscape or (
+                config.get_editor_property("shape_preservation") != preservation):
+            config.set_editor_property("enabled",dense_landscape)
+            config.set_editor_property("shape_preservation",preservation)
             mesh_tools.set_nanite_settings(mesh,config,True)
             assets.save_loaded_asset(mesh,only_if_is_dirty=False)
-        unreal.log(f"CAL_NANITE {name}")
+        unreal.log(f"CAL_NANITE {name} {dense_landscape}")
 
     for label, pos, desired in [
         ("NavMesh da aldeia",(26.0,11.8,2.1),(4850.,1710.,620.)),
@@ -44,12 +48,12 @@ def compose_phase3(project, assets, tools, task_import, locate, world, look, pla
         unreal.log(f"CAL_NAV_BOUNDS {label} {bounds.get_actor_bounds(False)[1]}")
 
     for tag, position, target, fov in [
-        ("Panorama",(27.,42.,27.),(28.,6.,1.9),67.),
+        ("Panorama",(25.,81.,47.),(25.,7.,1.2),74.),
         ("Arrival",(-24.,11.4,5.7),(-12.,2.9,1.55),62.),
         ("Square",(36.,7.2,7.08),(31.5,12.1,1.42),64.),
         ("Port",(26.,27.8,8.2),(34.1,19.2,1.16),63.),
         ("Homes",(49.7,7.7,5.9),(43.1,14.7,2.22),64.),
-        ("Chapel",(59.,11.2,5.6),(55.3,18.4,3.38),59.),
+        ("Chapel",(63.4,8.8,7.2),(55.3,18.4,4.50),60.),
         ("Exit",(72.3,19.65,5.4),(62.9,13.4,2.02),62.),
     ]:
         p=world(*position)

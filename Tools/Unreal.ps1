@@ -2,7 +2,8 @@
 param(
     [ValidateSet('Doctor','Build','MovementCheck','PlayMovementCheck','ImportTavern','PlayTavern','ImportCity','PlayCity','ImportPhase3','PackageCity')]
     [string]$Action = 'Doctor',
-    [string]$EngineRoot
+    [string]$EngineRoot,
+    [switch]$Performance
 )
 
 $ErrorActionPreference = 'Stop'
@@ -71,5 +72,7 @@ if ($Action -in @('MovementCheck','ImportTavern','ImportCity','ImportPhase3')) {
 }
 
 $map = if ($Action -eq 'PlayCity') { '/Game/BecoDaCal/Maps/L_BecoDaCal' } elseif ($Action -eq 'PlayTavern') { '/Game/BecoDaCal/Maps/L_TavernReview' } else { '/Game/Development/L_MovementCheck' }
-& $editor $project $map -game -log
+$arguments = @($project, $map, '-game', '-log')
+if ($Performance) { $arguments += '-ExecCmds=r.ScreenPercentage 88' }
+& $editor @arguments
 exit $LASTEXITCODE
